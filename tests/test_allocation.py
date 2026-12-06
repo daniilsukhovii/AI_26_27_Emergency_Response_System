@@ -16,7 +16,7 @@ from erp.greedy import greedy_assignment, greedy_planner
 from erp.io_load import load_scenario
 from erp.model import ResponderState
 from tests.fixtures import (
-    REPO, hand_network, inc, incident, matrix_problem, matrix_travel, node, reference_router, responder,
+    REPO, SRC, hand_network, inc, incident, matrix_problem, matrix_travel, node, reference_router, responder,
     snap, t_c1_problem, two_way, write_scenario,
 )
 
@@ -87,7 +87,7 @@ def test_AUD8_future_knowledge_guard_survives_python_O():
         raise SystemExit(3)
     """)
     proc = subprocess.run([sys.executable, "-O", "-c", code], cwd=REPO, capture_output=True, text=True,
-                          env=dict(os.environ, PYTHONPATH=str(REPO)), timeout=60)
+                          env=dict(os.environ, PYTHONPATH=str(SRC)), timeout=60)
     assert proc.returncode == 0, "future incident accepted under python -O (guard is an assert)"
 
 

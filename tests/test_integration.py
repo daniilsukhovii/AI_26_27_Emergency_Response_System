@@ -15,7 +15,7 @@ from erp.config import Config
 from erp.io_load import load_scenario
 from erp.roadnet import build_network
 from tests.fixtures import (
-    REPO, SCENARIO_DIRS, incident, node, observation, report, responder, two_way, write_scenario,
+    SRC, SCENARIO_DIRS, incident, node, observation, report, responder, two_way, write_scenario,
 )
 
 GRID = list(itertools.product(SCENARIO_DIRS, ["csp", "greedy"], ["on-site", "return"], [0.3, 0.5, 0.7]))
@@ -133,9 +133,9 @@ def _imports(path: Path) -> set[str]:
 @pytest.mark.parametrize("module", ["validate.py", "stats.py"])
 def test_dependency_rule_validator_and_stats(module):
     forbidden = {"erp.simulate", "erp.csp", "erp.greedy", "erp.search", "erp.routing", "erp.allocation"}
-    assert not (_imports(REPO / "erp" / module) & forbidden)
+    assert not (_imports(SRC / "erp" / module) & forbidden)
 
 
 def test_erp_never_imports_tests():
-    for p in (REPO / "erp").glob("*.py"):
+    for p in (SRC / "erp").glob("*.py"):
         assert not any(m == "tests" or m.startswith("tests.") for m in _imports(p)), p.name

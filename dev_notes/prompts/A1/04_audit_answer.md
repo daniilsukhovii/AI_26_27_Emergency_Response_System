@@ -1,4 +1,4 @@
-I found 8 code/test defects and 9 documentation or test-quality defects. Every code/test defect has a check in the new `tests/test_audit.py`, and all 8 of those checks fail on the current code (`8 failed in 5.22s`). The existing suite still passes, 399/399. I didn't edit anything in `../../erp` and didn't commit.
+I found 8 code/test defects and 9 documentation or test-quality defects. Every code/test defect has a check in the new `tests/test_audit.py`, and all 8 of those checks fail on the current code (`8 failed in 5.22s`). The existing suite still passes, 399/399. I didn't edit anything in `erp/` and didn't commit.
 
 ## Findings (most severe first)
 
@@ -40,7 +40,7 @@ I found 8 code/test defects and 9 documentation or test-quality defects. Every c
 6. **Validator independence.** `validate.py` imports only `config`, `model` and `roadnet`. It has its own Dijkstra, and it re-reads `plan.json` from disk.
 7. **Sensitivity experiment.** The D09 figures reproduce: S1 no-bayes E304×4 + E404×1, S2/S3 no-hmm E404×2 and ×5. S1's unobserved-traffic variants are identical to the baseline. The only defect is AUD-1.
 8. **Docstrings and comments.** Only the DOC rows in the table.
-9. **Reproducibility.** The README steps work. `outputs/` is ignored by git (`.gitignore:12`), and there are no hard-coded scenario ids in `../../erp`.
+9. **Reproducibility.** The README steps work. `outputs/` is ignored by git (`.gitignore:12`), and there are no hard-coded scenario ids in `erp/`.
 
 ## Conflicts between sources (not resolved)
 
@@ -56,4 +56,4 @@ I found 8 code/test defects and 9 documentation or test-quality defects. Every c
 2. AUD-1: should E404 rows show "n/a (infeasible)", or should the plan be re-timed on the baseline model (each job starts once the responder is actually free)? This is a SPEC decision.
 3. AUD-3: should "known" be `timestamp <= t` exactly (CLAUDE.md) or `<= t + EPS` (SPEC)?
 4. `tests/test_audit.py` is inside `testpaths`, so plain `python -m pytest` is now red. Do you want it kept there or moved out?
-5. Your working tree already shows `04_audit.md` as added then deleted (status `AD`). I didn't touch it.
+5. Your working tree already shows `prompts/04_audit.md` as added then deleted (status `AD`). I didn't touch it.

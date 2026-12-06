@@ -1,5 +1,27 @@
-## D01 — Under-specified "return to base" mode (decision #2)
+# Design decisions
+
+| ID | Short name | Decision/status | A1 ID |
+|---|---|---|---|
+| D-01 | Under-specified "return to base" mode (decision #2) | accepted | D01 |
+| D-02 | Machine translation silently changed the meaning of ASSUMPTIONS.md | accepted | D02 |
+| D-03 | Interface code in SPEC.md is a contract, not verified code | accepted | D03 |
+| D-04 | Inconsistent statistics.txt example in SPEC.md §2.2 | modified | D04 |
+| D-05 | Traffic factor for roads without observations (SPEC OQ-2) | accepted | D05 |
+| D-06 | Prompt 2 rewritten to match SPEC.md; ablation flags deferred | (1) accepted; (2) accepted, deferred | D06 |
+| D-07 | A* ran without its heuristic in production | accepted | D07 |
+| D-08 | CSP kernel deviations from SPEC §5.9 | accepted | D08 |
+| D-09 | Ablation runs evaluated themselves with their own simplified model | accepted | D09 |
+| D-10 | Independent audit session (Prompt 4) and fixes (Prompt 5) | accepted, AUD-2 not modified | D10 |
+| D-21 | Migration to the WDD template | accepted | — |
+
+***
+## D-01 — Under-specified "return to base" mode (decision #2)
+
 Phase: pre-SPEC review of ASSUMPTIONS.md
+
+Date: 2026-11-07; migrated 2026-12-06
+
+Who: Daniil Sukhovii (A1); migrated by Claude Code (claude-opus-5-5)
 
 Context: my own extension of the plan: CLI flag to choose whether a responder
 stays on site or returns after a job.
@@ -12,13 +34,25 @@ LLM proposed: --after-job on-site|return; return = A* route to start_location;
 occupied until arrival; return trip not written to plan.json; validator derives
 position and free time with the same rule.
 
+How found: — (not recorded in A1)
+
+Analysis: — (not recorded in A1)
+
+Change: — (not recorded in A1)
+
 Decision: accepted  — allows you to answer the relevant question during the project defense by running the CLI; the definition is precise enough for testing.
 
 Cost/risk: extra logic in simulate.py and validate.py; first candidate to move
 to "future work" if time runs short.
 
-## D02 — Machine translation silently changed the meaning of ASSUMPTIONS.md
+***
+## D-02 — Machine translation silently changed the meaning of ASSUMPTIONS.md
+
 Phase: pre-SPEC review of ASSUMPTIONS.md
+
+Date: 2026-11-07; migrated 2026-12-06
+
+Who: Daniil Sukhovii (A1); migrated by Claude Code (claude-opus-5-5)
 
 Tool: DeepL Translator (deepl.com), Ukrainian -> English; text was pasted in
 separate chunks, so the translator had no context of the whole document.
@@ -42,6 +76,10 @@ How found: review of the file against the Ukrainian plan before writing SPEC.md;
 Change: replaced ASSUMPTIONS.md with the corrected version; I checked every line
   against the original Ukrainian decisions.
 
+Context: — (not recorded in A1)
+
+Analysis: — (not recorded in A1)
+
 Decision: accepted
 
 Lesson: ASSUMPTIONS.md is executed "exactly" by the coding agent, so a
@@ -50,8 +88,14 @@ Lesson: ASSUMPTIONS.md is executed "exactly" by the coding agent, so a
   translated as a whole and checked against a glossary of key terms (capable vs
   available, missed vs unhandled, road vs route, departure vs arrival).
 
-## D03 — Interface code in SPEC.md is a contract, not verified code
+***
+## D-03 — Interface code in SPEC.md is a contract, not verified code
+
 Phase: review of SPEC.md (Prompt 1 output), before Prompt 2
+
+Date: 2026-11-08; migrated 2026-12-06
+
+Who: Daniil Sukhovii (A1); migrated by Claude Code (claude-opus-5-5)
 
 Observation: SPEC.md contains Python-like blocks (dataclasses, function
   signatures, docstrings, pseudocode of the simulation loop). I first suspected
@@ -70,13 +114,23 @@ LLM review found: the blocks were never executed and are not valid as written.
 Change: none in SPEC.md; the snippets are treated as a contract for names,
   types and units.
 
+How found: — (not recorded in A1)
+
+Context: — (not recorded in A1)
+
 Decision: accepted — the Python-like contract is acceptable.
 
 Lesson: generated specification code looks authoritative but is unverified;
   only code that has been run counts as checked.
 
-## D04 — Inconsistent statistics.txt example in SPEC.md §2.2
+***
+## D-04 — Inconsistent statistics.txt example in SPEC.md §2.2
+
 Phase: review of SPEC.md (Prompt 1 output), before Prompt 2
+
+Date: 2026-11-08; migrated 2026-12-06
+
+Who: Daniil Sukhovii (A1); migrated by Claude Code (claude-opus-5-5)
 
 LLM generated: the header block of the example was copied verbatim from the
   assignment (5 handled, 2 responders, 65.7 s, Deadlines met 100.0%), while the
@@ -98,13 +152,23 @@ Change: replaced the example in §2.2 with one consistent run (header 57.1%,
   header value equals "Deadlines met (all incidents)", and corrected the
   validation line to "3 warnings (W401 x1, W501 x1, W502 x1)".
 
+Context: — (not recorded in A1)
+
+Analysis: — (not recorded in A1)
+
 Decision: modified — saved with corrections.
 
 Lesson: illustrative examples in a spec act as requirements for the coding
   agent; every number in an example must follow the spec's own formulas.
 
-## D05 — Traffic factor for roads without observations (SPEC OQ-2)
+***
+## D-05 — Traffic factor for roads without observations (SPEC OQ-2)
+
 Phase: review of SPEC.md (Prompt 1 output), before Prompt 2
+
+Date: 2026-11-08; migrated 2026-12-06
+
+Who: Daniil Sukhovii (A1); migrated by Claude Code (claude-opus-5-5)
 
 LLM generated: SPEC flagged that ASSUMPTIONS.md [D 8] covers only roads with
   traffic observations, offered three options (initial / neutral /
@@ -124,13 +188,25 @@ Change: accepted `initial` as default; SPEC §5.16 changed from a full grid to
   one-factor-at-a-time variations from a baseline, with unobserved_traffic ∈
   {neutral, stationary} added; new test T-SIM-7 (S1 must be unchanged).
 
+How found: — (not recorded in A1)
+
+Context: — (not recorded in A1)
+
+Analysis: — (not recorded in A1)
+
 Decision: accepted — saved with improvements, due to an optimal choice and the addition of a new test coating.
 
 Report: limitation + sensitivity row; if results in S2/S3 change noticeably,
   the conclusions depend on an unobserved quantity, and the report must say so.
 
-## D06 — Prompt 2 rewritten to match SPEC.md; ablation flags deferred
+***
+## D-06 — Prompt 2 rewritten to match SPEC.md; ablation flags deferred
+
 Phase: before Prompt 2
+
+Date: 2026-11-09; migrated 2026-12-06
+
+Who: Daniil Sukhovii (A1); migrated by Claude Code (claude-opus-5-5)
 
 Problem: Prompt 2 was drafted in the plan before SPEC.md existed. It named
   kernel functions that SPEC defines differently (e.g. hmm.forward vs
@@ -154,13 +230,23 @@ Change: (1) applied: Prompt 2 now refers to SPEC.md, SPEC wins on conflicts,
   --no-bayes/--no-hmm (confirmed in the repository after Prompt 2). The SPEC
   change and its implementation are scheduled right before Prompt 3 (implemented in commit c9b6d0ac). 
 
+Context: — (not recorded in A1)
+
+Analysis: — (not recorded in A1)
+
 Decision: (1) accepted; (2) accepted, deferred — the deviation from the original scenario in Prompt 2 was already a significant change, so it was decided to break it down into several steps.
 
 Lesson: a prompt drafted before the spec must be re-checked against it; a prompt
   should reference the spec rather than restate it.
 
-## D07 — A* ran without its heuristic in production
+***
+## D-07 — A* ran without its heuristic in production
+
 Phase: review after the student kernels (before Prompt 3)
+
+Date: 2026-11-09; migrated 2026-12-06
+
+Who: Daniil Sukhovii (A1); migrated by Claude Code (claude-opus-5-5)
 
 Problem: astar treats h=None as h=0; RouteCache (production path) calls
   astar(net, u, v) without h, so every route was computed by uniform-cost
@@ -172,10 +258,20 @@ How found: LLM code review: euclidean_heuristic has no caller in erp/.
 
 Change: astar defaults to euclidean_heuristic(net, goal) when h is None
 
+Context: — (not recorded in A1)
+
+Analysis: — (not recorded in A1)
+
 Decision: accepted — a “lambda _: 0.0” from the IDE's autocomplete passed the tests, which is, of course, an unintentional mistake by the student.
 
-## D08 — CSP kernel deviations from SPEC §5.9
+***
+## D-08 — CSP kernel deviations from SPEC §5.9
+
 Phase: review after the student kernels (before Prompt 3)
+
+Date: 2026-11-11; migrated 2026-12-06
+
+Who: Daniil Sukhovii (A1); migrated by Claude Code (claude-opus-5-5)
 
 Found: (1) select_unassigned_variable orders by priority first, domain size
   second, i.e. not MRV as specified (T-C3 passed only because its fixture has
@@ -193,10 +289,20 @@ Cheaper values first find a good incumbent earlier, so B&B prunes more.
 The sorted order also allows a break instead of continue, which by itself changes nothing.
   (3) fixed; (4) texts corrected.
 
+Context: — (not recorded in A1)
+
+Analysis: — (not recorded in A1)
+
 Decision: accepted
 
-## D09 — Ablation runs evaluated themselves with their own simplified model
+***
+## D-09 — Ablation runs evaluated themselves with their own simplified model
+
 Phase: review after Prompt 3 (validator)
+
+Date: 2026-11-09; migrated 2026-12-06
+
+Who: Daniil Sukhovii (A1); migrated by Claude Code (claude-opus-5-5)
 
 Problem: experiments judged every plan with the network it was planned on.
   Plans made without Bayes looked best (S1 --no-bayes: 100% deadlines met) —
@@ -212,15 +318,24 @@ How found: LLM review: re-validated the ablation plans with the baseline network
 Change: sensitivity.py reports self-evaluated and baseline-evaluated columns
   (commit dc223aef); SPEC §5.16 updated.
 
+Context: — (not recorded in A1)
+
+Analysis: — (not recorded in A1)
+
 Decision: accepted.
 
 Report: ablation shows that both components change the decisions; the
   baseline-evaluated view is still an expectation, not ground truth (L1); Monte
   Carlo evaluation (plan D1) is the next step.
 
-## D10 — Independent audit session (Prompt 4) and fixes (Prompt 5)
+***
+## D-10 — Independent audit session (Prompt 4) and fixes (Prompt 5)
 
 Phase: after experiments, before the report
+
+Date: 2026-11-11; migrated 2026-12-06
+
+Who: Daniil Sukhovii (A1); migrated by Claude Code (claude-opus-5-5)
 
 Found: 8 code/test defects (each with a failing test) + 9 doc/test-quality
   defects (04_audit_answer.md). Most important: AUD-1 — the D09 fix was
@@ -240,9 +355,129 @@ Change: AUD-7 and DOC-a fixed by me, D08 corrected (95f7a1e). Accepted and fixed
   (b47bd4b). Default S1-S3 statistics unchanged; in the sensitivity table every
   plan that is invalid under the baseline model now shows "n/a (infeasible)".
 
+Context: — (not recorded in A1)
+
+Analysis: — (not recorded in A1)
+
 Decision: accepted, AUD-2 not modified — When the cheapest values are tried first, the first complete solution found is more likely to be close to the optimal one.
 In this case, `best_cost` becomes small early on, and more branches are pruned from the tree—both in the loop and in `forward_check`, which also uses `best_cost`.
 With `domain order`, good solutions may be found later, the bound remains weak for longer, and the search explores more nodes.
 
 Lesson: a fix is only finished when a test would catch the original bug; an
   entry in the decision log is not evidence that the code changed.
+
+***
+## D-21 — Migration to the WDD template
+
+Phase: A2-0 migration
+
+Date: 2026-12-06
+
+Who: drafted by Claude Code (claude-opus-5-5); decision: Daniil Sukhovii
+
+How found: Migration prompt `dev_notes/prompts/A2/00_migration.md` and the answers in
+  `dev_notes/prompts/A2/00a_migration_answers.md`, before any Assignment 2 work.
+
+Context: Assignment 2 continues in this repository. The WDD template (`README.md`, `data/`,
+  `src/`, `tests/`, `docs/SPEC.md`, `dev_notes/`) is deliberately general, so the A1 layout
+  and notes had to be adapted to it without changing what the system does (tag 1.00.0).
+  Base: tag 1.00.0 + 3 commits on main: cf36b7c (prompt records moved to `prompts/A1/`, plus
+  `prompts/A2/00_migration.md`); 90fe24a (`Assignment2.pdf` committed in the root by the student,
+  unlike what 00a says; the same commit adds the first version of `00a_migration_answers.md` and
+  `00b_migration_verify.md`); 5f2db17 (`00a_migration_answers.md`, final version). The branch then
+  has 6 migration commits (0/5 ... 5/5) plus 86cfbe9 (the student's Decision line).
+
+Analysis: Behaviour is unchanged: code changed only in paths and imports (Migration 2/5);
+  415 tests pass; `src/run.py` for Scenario1-3 and `src/experiments/sensitivity.py` reproduce
+  `results/` byte for byte; every `# STUDENT:` function is byte-identical to 1.00.0.
+
+Change: the template was extended as follows (each item: extension — reason).
+  1. `results/` at the repository root — tracked A1 reference outputs; the README regenerate
+     commands and the migration check compare against it; the template has no results folder.
+  2. `outputs/` at the root, git-ignored — default output folder of `src/run.py` (relative to
+     the working directory) and of the sensitivity script; moving it would change behaviour.
+  3. `docs/assignments/` — holds `Assignment1.pdf` and `Assignment2.pdf` (the latter was
+     committed in the root on main by the student first (90fe24a) and moved here in Migration 1/5
+     at the student's request (given in the chat of the migration session, not recorded in
+     00/00a; confirmed by the student in 00c)).
+  4. `dev_notes/prompts/A1/` and `dev_notes/prompts/A2/` — verbatim records of prompts and
+     answers, byte-identical to their last committed versions (A1: 1.00.0; A2: the branch base);
+     `04_audit_answer.md` was first restored to its 1.00.0 text (Migration 0/5).
+  5. `src/erp/`, `src/run.py`, `src/experiments/` — `src/` subfolders as the template allows;
+     `run.py` stays outside the package so that `python src/run.py` and `import run` keep working.
+  6. `pytest.ini` `pythonpath = src .` — tests import `erp` and `run` as top-level modules (from
+     `src/`) and `tests.fixtures` (from the root); no extra conftest or packaging was added.
+  7. Path constants: `tests/fixtures.py` gets `SRC = REPO / "src"` and
+     `SCENARIOS = REPO / "data" / "Scenarios"`; the subprocess tests put `SRC` on `PYTHONPATH`;
+     `tests/test_integration.py` reads `SRC / "erp"`; `src/experiments/sensitivity.py` uses
+     `REPO = parents[2]` and puts `src/` on `sys.path`.
+  8. Extra fields in D-entries — A1 fields that the template does not have (Tool, LLM review
+     found, LLM proposed, Cost/risk, Lesson, Observation, LLM generated, Problem, Why it matters,
+     Options, LLM review suggested, Report, Found) are kept verbatim in their A1 order; Date and
+     Who follow Phase; missing template fields are inserted before Decision as
+     "— (not recorded in A1)".
+  9. Index tables (ID | short name | decision/status | A1 ID) at the top of ASSUMPTIONS,
+     DECISIONS, OPENQ, TRAPCASES and ACTIVEQUEUE; the -999 template entry is not listed.
+  10. ASSUMPTIONS preamble "Preamble (A1, frozen)" — the A1 units line and §2 Formulas have no
+     entry form, so they are kept verbatim above the entries and not edited.
+  11. A1 entries in TRAPCASES start with an "Original (A1):" line; TRAPCASES and OPENQ have a
+     one-line source note above the index; A-entry Options name their A1 source.
+  12. Date of migrated entries = date of the last A1 commit that changed the entry's text,
+     followed by "; migrated 2026-12-06"; Who = A1 author and migrating agent.
+  13. ID policy — A1 entries keep their A1 numbers (A-01..A-16, D-01..D-10, OQ-01..OQ-09,
+     T-01..T-10); IDs 12-20 are used only for A-12..A-16; IDs from 21 on are for Assignment 2.
+     Older references ([D n], [T n], Dnn, OQ-n) in code, tests, SPEC and prompts are not
+     rewritten; the mapping is in the note at the top of `docs/SPEC.md` and in `README.md`.
+  14. `docs/SPEC.md` — one blockquote at the top (frozen A1 spec, `src/` and `data/` paths,
+     ID mapping); the rest is byte-identical to 1.00.0.
+  15. `.gitignore` = the template's file plus the project lines (`outputs/`, `.idea/`, `.venv/`).
+  16. `data/`, `src/`, `tests/` READMEs = template text plus a short "In this project" list.
+  17. `CLAUDE.md` — four new rules (folders; -999 formats and IDs from 21; PENDING — student;
+     prompts are never edited); the existing rules are unchanged.
+  18. `TRAPCASES.md` index column "Test coverage" in place of "Decision/status" — A1 trap cases
+     have no status; the column gives the number of test functions in `tests/test_traps.py` that
+     cover each trap case, which A1 does not record.
+
+Audit: findings of the independent check (`dev_notes/prompts/A2/00b_migration_verify_answer.md`),
+  decided by the student in `dev_notes/prompts/A2/00c_migration_fixes.md`; id — decision — fix commit.
+  - MIG-1 — accepted — 7e89379
+  - MIG-2 — modified — 2fddebd
+  - MIG-3 — accepted — 90c5f7a
+  - MIG-4 — accepted — a9f2481
+  - MIG-5 — accepted — a9f2481
+  - MIG-6 — accepted — a9f2481
+  - MIG-7 — accepted — 2daf7bb
+  - MIG-8 — accepted — 2fe6aef
+  - MIG-9 — modified — 24baa29
+  - MIG-10 — modified — 2ee2cf2
+  - MIG-11 — rejected — no change
+  - MIG-12 — accepted — 3740677
+  - MIG-13 — accepted — 87b5896
+
+Decision: accepted
+
+***
+## D-999 — <Short name>
+
+<This is a template and should remain at the bottom of the file, but not be presented in tables.>
+
+Phase: <Phase number, phase description, something that allows for the identification of a product manufacturing phase.>
+
+Date: <Last modified date.>
+
+Who: <The name of the person or persons filling this out.>
+
+How found: <Optional.
+How the problem was discovered, or how an opportunity for improvement was identified.>
+
+Context: <Optional.
+The context of the problem or observation.>
+
+Analysis: <Optional.
+An explanation from which a decision or changes might follow.
+This may include the logic and mathematics underlying the problem or the changes.>
+
+Change: <A description of the actions taken and changes made to fix or improve the project.>
+
+Decision: <Brief confirmation: accepted, modified, rejected.>
+***
