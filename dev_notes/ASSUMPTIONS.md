@@ -111,6 +111,7 @@ Options:
 1. τ = 0.5 (A1 ASSUMPTIONS §1 table, Decision column)
 2. τ = 0.3 (A1 ASSUMPTIONS §1 table, Consequence column; A1 SPEC §5.16)
 3. τ = 0.7 (A1 ASSUMPTIONS §1 table, Consequence column; A1 SPEC §5.16)
+Options 2–3: (values of the A1 sensitivity analysis, SPEC §5.16; A1 does not record them as alternatives for the decision)
 
 Analysis: Sensitivity analysis τ ∈ {0.3, 0.5, 0.7}
 
