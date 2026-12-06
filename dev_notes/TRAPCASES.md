@@ -2,7 +2,7 @@
 
 Source: A1 `ASSUMPTIONS.md` §3, "Trap cases (expected behaviour, written before any code)".
 
-| ID | Short name | Decision/status | A1 ID |
+| ID | Short name | Test coverage | A1 ID |
 |---|---|---|---|
 | T-01 | No capable responder | tested (2 test functions) | [T 1] / trap 1 |
 | T-02 | Unreachable incident location | tested (2 test functions) | [T 2] / trap 2 |

@@ -434,6 +434,9 @@ Change: the template was extended as follows (each item: extension — reason).
   16. `data/`, `src/`, `tests/` READMEs = template text plus a short "In this project" list.
   17. `CLAUDE.md` — four new rules (folders; -999 formats and IDs from 21; PENDING — student;
      prompts are never edited); the existing rules are unchanged.
+  18. `TRAPCASES.md` index column "Test coverage" in place of "Decision/status" — A1 trap cases
+     have no status; the column gives the number of test functions in `tests/test_traps.py` that
+     cover each trap case, which A1 does not record.
 
 Decision: accepted
 
