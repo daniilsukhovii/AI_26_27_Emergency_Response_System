@@ -134,6 +134,15 @@ Every extension and its reason is recorded in `dev_notes/DECISIONS.md`, D-21.
 
 ID convention: IDs below 21 belong to Assignment 1, IDs from 21 on to Assignment 2 (A1 < 21 <= A2).
 The A1 entries keep their A1 numbers, so older references stay valid:
-assumption `[D n]` = A-0n (A-01 ... A-11; `[D add.]` = A-12 ... A-16), decision `Dnn` = D-nn,
-open question `OQ-n` = OQ-0n, trap case `[T n]` / `Tn` = T-0n or T-10. These older forms still
-appear in code comments, tests, `docs/SPEC.md` and the prompts; they are not rewritten.
+- assumption `[D n]` = A-0n (A-01 ... A-11);
+- `[D add.]` = one entry per clause: one responder per incident → A-12; static road states → A-13;
+  local weather → A-14; direction-dependent reports → A-15; fractional seconds → A-16;
+- bare `Dn` in SPEC §9 and in OQ-02 = A1 assumption n = A-0n (not D-0n);
+- "decision #n" / "decision n" = A-0n;
+- decision `Dnn` = D-nn;
+- open question `OQ-n` = OQ-0n;
+- trap case `[T n]` / `Tn` = T-0n or T-10;
+- "trap n" / "traps n and m" = T-0n.
+
+These older forms still appear in code comments, tests, `docs/SPEC.md` and the prompts; they are
+not rewritten.

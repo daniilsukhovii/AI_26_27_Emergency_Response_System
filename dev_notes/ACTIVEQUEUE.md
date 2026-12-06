@@ -22,8 +22,9 @@ Context: The A1 IDs were renamed in `dev_notes/` ([D n] → A-0n, Dnn → D-nn, 
 Problem: The old forms remain. Lines with references (counted with `git grep` at the migration):
 `[D n]` / `[D add.]`: `src/` 16, `tests/` 1, `docs/SPEC.md` 45, `README.md` 3 (flag table);
 `[T n]`: `src/` 2, `tests/` 3, `docs/SPEC.md` 16; `Dnn`: `src/` 5, `tests/` 8, `docs/SPEC.md` 3,
-`dev_notes/prompts/` 13, `README.md` 2; `OQ-n`: `src/` 16, `tests/` 2, `docs/SPEC.md` 28,
-`dev_notes/prompts/` 3, `README.md` 2. A reader has to know the mapping to find the entry.
+`dev_notes/prompts/` 13, `README.md` 2; bare `Dn` (= A1 assumption n = A-0n, not D-0n):
+`docs/SPEC.md` §9 11 (`D1` ... `D11`) and OQ-02 (`D6`, `D8`; in `docs/SPEC.md` and
+`dev_notes/OPENQ.md`); `OQ-n`: `src/` 16, `tests/` 2, `docs/SPEC.md` 28, `dev_notes/prompts/` 3, `README.md` 2. A reader has to know the mapping to find the entry.
 
 Options:
 1. Keep the old forms; the mapping is in the note at the top of `docs/SPEC.md` and in `README.md`.

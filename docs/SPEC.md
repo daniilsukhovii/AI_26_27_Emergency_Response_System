@@ -2,10 +2,13 @@
 > Since the migration to the WDD template, code paths in this file (`run.py`, `erp/...`, `experiments/...`)
 > are relative to `src/`, and scenario paths (`Scenarios/...`) are relative to `data/`; `ASSUMPTIONS.md` and
 > `DECISIONS.md` are in `dev_notes/`, and `Assignment1.pdf` is in `docs/assignments/`.
-> The A1 IDs map to the `dev_notes/` IDs as follows: assumption [D n] → A-0n (A-01 ... A-11, and [D add.] →
-> A-12 ... A-16) in `ASSUMPTIONS.md`; decision Dnn → D-nn (D-01 ... D-10) in `DECISIONS.md`; open question
-> OQ-n → OQ-0n (OQ-01 ... OQ-09) in `OPENQ.md`; trap case [T n] / Tn → T-0n or T-10 (T-01 ... T-10) in
-> `TRAPCASES.md`. Test ids such as T-B1, T-C3 or T-SIM-7 in §8 are test names, not trap cases.
+> The A1 IDs map to the `dev_notes/` IDs as follows: assumption [D n] → A-0n (A-01 ... A-11) in
+> `ASSUMPTIONS.md`; [D add.] → one entry per clause: one responder per incident → A-12, static road states →
+> A-13, local weather → A-14, direction-dependent reports → A-15, fractional seconds → A-16; bare `Dn` in
+> SPEC §9 and in OQ-02 = A1 assumption n = A-0n (not D-0n); "decision #n" / "decision n" = A-0n; decision
+> Dnn → D-nn (D-01 ... D-10) in `DECISIONS.md`; open question OQ-n → OQ-0n (OQ-01 ... OQ-09) in `OPENQ.md`;
+> trap case [T n] / Tn → T-0n or T-10 (T-01 ... T-10) in `TRAPCASES.md`; "trap n" / "traps n and m" = T-0n.
+> Test ids such as T-B1, T-C3 or T-SIM-7 in §8 are test names, not trap cases.
 
 # SPEC — Emergency Response Decision-Support System
 
