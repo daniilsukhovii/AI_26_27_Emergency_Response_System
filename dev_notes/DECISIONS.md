@@ -381,6 +381,11 @@ How found: Migration prompt `dev_notes/prompts/A2/00_migration.md` and the answe
 Context: Assignment 2 continues in this repository. The WDD template (`README.md`, `data/`,
   `src/`, `tests/`, `docs/SPEC.md`, `dev_notes/`) is deliberately general, so the A1 layout
   and notes had to be adapted to it without changing what the system does (tag 1.00.0).
+  Base: tag 1.00.0 + 3 commits on main: cf36b7c (prompt records moved to `prompts/A1/`, plus
+  `prompts/A2/00_migration.md`); 90fe24a (`Assignment2.pdf` committed in the root by the student,
+  unlike what 00a says; the same commit adds the first version of `00a_migration_answers.md` and
+  `00b_migration_verify.md`); 5f2db17 (`00a_migration_answers.md`, final version). The branch then
+  has 6 migration commits (0/5 ... 5/5) plus 86cfbe9 (the student's Decision line).
 
 Analysis: Behaviour is unchanged: code changed only in paths and imports (Migration 2/5);
   415 tests pass; `src/run.py` for Scenario1-3 and `src/experiments/sensitivity.py` reproduce
