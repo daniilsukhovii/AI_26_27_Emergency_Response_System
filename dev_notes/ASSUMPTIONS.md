@@ -24,6 +24,8 @@
 
 This preamble is copied verbatim from the Assignment 1 `ASSUMPTIONS.md`, "Assumptions and design decisions" (tag 1.00.0), and is not edited. Its §1 "Design decisions" table and the "Additionally" sentence became A-01 ... A-16 below; its §3 trap cases are in `TRAPCASES.md`.
 
+Fields of A-01 ... A-11: Context = A1 column "Question"; Decision = A1 column "Decision"; Analysis = A1 column "Consequence / what to say in the defence".
+
 All times are in seconds, distances in metres, speeds in m/s.
 
 ### 2. Formulas (for SPEC)
