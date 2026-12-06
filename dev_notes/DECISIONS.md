@@ -438,6 +438,22 @@ Change: the template was extended as follows (each item: extension — reason).
      have no status; the column gives the number of test functions in `tests/test_traps.py` that
      cover each trap case, which A1 does not record.
 
+Audit: findings of the independent check (`dev_notes/prompts/A2/00b_migration_verify_answer.md`),
+  decided by the student in `dev_notes/prompts/A2/00c_migration_fixes.md`; id — decision — fix commit.
+  - MIG-1 — accepted — 7e89379
+  - MIG-2 — modified — 2fddebd
+  - MIG-3 — accepted — 90c5f7a
+  - MIG-4 — accepted — a9f2481
+  - MIG-5 — accepted — a9f2481
+  - MIG-6 — accepted — a9f2481
+  - MIG-7 — accepted — 2daf7bb
+  - MIG-8 — accepted — 2fe6aef
+  - MIG-9 — modified — 24baa29
+  - MIG-10 — modified — 2ee2cf2
+  - MIG-11 — rejected — no change
+  - MIG-12 — accepted — 3740677
+  - MIG-13 — accepted — 87b5896
+
 Decision: accepted
 
 ***
