@@ -12,6 +12,7 @@
 | D-08 | CSP kernel deviations from SPEC §5.9 | accepted | D08 |
 | D-09 | Ablation runs evaluated themselves with their own simplified model | accepted | D09 |
 | D-10 | Independent audit session (Prompt 4) and fixes (Prompt 5) | accepted, AUD-2 not modified | D10 |
+| D-21 | Migration to the WDD template | PENDING — student | — |
 
 ***
 ## D-01 — Under-specified "return to base" mode (decision #2)
@@ -364,6 +365,70 @@ With `domain order`, good solutions may be found later, the bound remains weak f
 
 Lesson: a fix is only finished when a test would catch the original bug; an
   entry in the decision log is not evidence that the code changed.
+
+***
+## D-21 — Migration to the WDD template
+
+Phase: A2-0 migration
+
+Date: 2026-12-06
+
+Who: drafted by Claude Code (claude-opus-5-5); decision: Daniil Sukhovii (pending)
+
+How found: Migration prompt `dev_notes/prompts/A2/00_migration.md` and the answers in
+  `dev_notes/prompts/A2/00a_migration_answers.md`, before any Assignment 2 work.
+
+Context: Assignment 2 continues in this repository. The WDD template (`README.md`, `data/`,
+  `src/`, `tests/`, `docs/SPEC.md`, `dev_notes/`) is deliberately general, so the A1 layout
+  and notes had to be adapted to it without changing what the system does (tag 1.00.0).
+
+Analysis: Behaviour is unchanged: code changed only in paths and imports (Migration 2/5);
+  415 tests pass; `src/run.py` for Scenario1-3 and `src/experiments/sensitivity.py` reproduce
+  `results/` byte for byte; every `# STUDENT:` function is byte-identical to 1.00.0.
+
+Change: the template was extended as follows (each item: extension — reason).
+  1. `results/` at the repository root — tracked A1 reference outputs; the README regenerate
+     commands and the migration check compare against it; the template has no results folder.
+  2. `outputs/` at the root, git-ignored — default output folder of `src/run.py` (relative to
+     the working directory) and of the sensitivity script; moving it would change behaviour.
+  3. `docs/assignments/` — holds `Assignment1.pdf` and `Assignment2.pdf` (the latter was
+     committed in the root on main and moved here in Migration 1/5 at the student's request).
+  4. `dev_notes/prompts/A1/` and `dev_notes/prompts/A2/` — verbatim records of prompts and
+     answers, byte-identical to their last committed versions (A1: 1.00.0; A2: the branch base);
+     `04_audit_answer.md` was first restored to its 1.00.0 text (Migration 0/5).
+  5. `src/erp/`, `src/run.py`, `src/experiments/` — `src/` subfolders as the template allows;
+     `run.py` stays outside the package so that `python src/run.py` and `import run` keep working.
+  6. `pytest.ini` `pythonpath = src .` — tests import `erp` and `run` as top-level modules (from
+     `src/`) and `tests.fixtures` (from the root); no extra conftest or packaging was added.
+  7. Path constants: `tests/fixtures.py` gets `SRC = REPO / "src"` and
+     `SCENARIOS = REPO / "data" / "Scenarios"`; the subprocess tests put `SRC` on `PYTHONPATH`;
+     `tests/test_integration.py` reads `SRC / "erp"`; `src/experiments/sensitivity.py` uses
+     `REPO = parents[2]` and puts `src/` on `sys.path`.
+  8. Extra fields in D-entries — A1 fields that the template does not have (Tool, LLM review
+     found, LLM proposed, Cost/risk, Lesson, Observation, LLM generated, Problem, Why it matters,
+     Options, LLM review suggested, Report, Found) are kept verbatim in their A1 order; Date and
+     Who follow Phase; missing template fields are inserted before Decision as
+     "— (not recorded in A1)".
+  9. Index tables (ID | short name | decision/status | A1 ID) at the top of ASSUMPTIONS,
+     DECISIONS, OPENQ, TRAPCASES and ACTIVEQUEUE; the -999 template entry is not listed.
+  10. ASSUMPTIONS preamble "Preamble (A1, frozen)" — the A1 units line and §2 Formulas have no
+     entry form, so they are kept verbatim above the entries and not edited.
+  11. A1 entries in TRAPCASES start with an "Original (A1):" line; TRAPCASES and OPENQ have a
+     one-line source note above the index; A-entry Options name their A1 source.
+  12. Date of migrated entries = date of the last A1 commit that changed the entry's text,
+     followed by "; migrated 2026-12-06"; Who = A1 author and migrating agent.
+  13. ID policy — A1 entries keep their A1 numbers (A-01..A-16, D-01..D-10, OQ-01..OQ-09,
+     T-01..T-10); IDs 12-20 are used only for A-12..A-16; IDs from 21 on are for Assignment 2.
+     Older references ([D n], [T n], Dnn, OQ-n) in code, tests, SPEC and prompts are not
+     rewritten; the mapping is in the note at the top of `docs/SPEC.md` and in `README.md`.
+  14. `docs/SPEC.md` — one blockquote at the top (frozen A1 spec, `src/` and `data/` paths,
+     ID mapping); the rest is byte-identical to 1.00.0.
+  15. `.gitignore` = the template's file plus the project lines (`outputs/`, `.idea/`, `.venv/`).
+  16. `data/`, `src/`, `tests/` READMEs = template text plus a short "In this project" list.
+  17. `CLAUDE.md` — four new rules (folders; -999 formats and IDs from 21; PENDING — student;
+     prompts are never edited); the existing rules are unchanged.
+
+Decision: PENDING — student
 
 ***
 ## D-999 — <Short name>

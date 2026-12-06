@@ -2,7 +2,7 @@
 
 Decision-support system for emergency response: Bayesian road-status inference, HMM traffic
 filtering, A* routing and CSP allocation inside an event-driven rolling-horizon simulation.
-`SPEC.md` is the binding specification; design decisions are in `ASSUMPTIONS.md`.
+`docs/SPEC.md` is the binding specification; design decisions are in `dev_notes/ASSUMPTIONS.md`.
 
 ## Install
 
@@ -17,7 +17,7 @@ pip install -r requirements.txt
 ## Run
 
 ```bash
-python run.py --scenario Scenarios/Scenario1
+python src/run.py --scenario data/Scenarios/Scenario1
 ```
 
 This writes `plan.json` and `statistics.txt` to `outputs/<scenario dir name>/` (git-ignored).
@@ -43,7 +43,7 @@ Sensitivity analysis (one factor at a time, SPEC §5.16, including the `use_baye
 ablations), writes `outputs/sensitivity.md`:
 
 ```bash
-python experiments/sensitivity.py
+python src/experiments/sensitivity.py
 ```
 
 ## Results
@@ -53,8 +53,8 @@ python experiments/sensitivity.py
 regenerate them there and copy them over:
 
 ```bash
-for s in 1 2 3; do python run.py --scenario Scenarios/Scenario$s; done
-python experiments/sensitivity.py
+for s in 1 2 3; do python src/run.py --scenario data/Scenarios/Scenario$s; done
+python src/experiments/sensitivity.py
 for s in 1 2 3; do mkdir -p results/Scenario$s && cp outputs/Scenario$s/statistics.txt results/Scenario$s/; done
 cp outputs/sensitivity.md results/
 ```
@@ -66,30 +66,74 @@ python -m pytest                # all tests
 python -m pytest tests/test_stats.py -q
 ```
 
-Some tests call the student kernels (`erp/bayes.py`, `erp/hmm.py`, `erp/search.py`,
-`erp/csp.py`, functions marked `# STUDENT:`), others inject hand-made beliefs and reference
+Some tests call the student kernels (`src/erp/bayes.py`, `src/erp/hmm.py`, `src/erp/search.py`,
+`src/erp/csp.py`, functions marked `# STUDENT:`), others inject hand-made beliefs and reference
 routers so that the infrastructure is tested on its own. Reference implementations used only
 by tests (Dijkstra, brute-force HMM, exhaustive CSP) live in `tests/reference.py` and are never
-imported by `erp/`.
+imported by `src/erp/`.
 
 ## Layout
 
 ```
-run.py                     CLI entry point
-erp/config.py              Config + CLI parsing
-erp/model.py               data classes, natural id order, order keys
-erp/io_load.py             scenario loading + input checks I001–I012
-erp/bayes.py               road-status prior/posterior          (student kernels + wrapper)
-erp/hmm.py                 forward filter, traffic factor        (student kernel + wrapper)
-erp/roadnet.py             beliefs, edge weights, usable graph
-erp/search.py              A* + heuristic                        (student kernels)
-erp/routing.py             memoised route cache
-erp/allocation.py          allocation problem, schedule, lexicographic cost
-erp/csp.py                 CSP allocation                        (student kernels + planner wrapper)
-erp/greedy.py              greedy baseline / CSP incumbent
-erp/simulate.py            event-driven rolling-horizon simulation
-erp/validate.py            plan validator                        (independent of the planner)
-erp/stats.py, output.py    statistics and writers
-experiments/sensitivity.py sensitivity analysis
-tests/                     SPEC §8 tests, fixtures, reference implementations
+src/run.py                     CLI entry point
+src/erp/config.py              Config + CLI parsing
+src/erp/model.py               data classes, natural id order, order keys
+src/erp/io_load.py             scenario loading + input checks I001–I012
+src/erp/bayes.py               road-status prior/posterior          (student kernels + wrapper)
+src/erp/hmm.py                 forward filter, traffic factor        (student kernel + wrapper)
+src/erp/roadnet.py             beliefs, edge weights, usable graph
+src/erp/search.py              A* + heuristic                        (student kernels)
+src/erp/routing.py             memoised route cache
+src/erp/allocation.py          allocation problem, schedule, lexicographic cost
+src/erp/csp.py                 CSP allocation                        (student kernels + planner wrapper)
+src/erp/greedy.py              greedy baseline / CSP incumbent
+src/erp/simulate.py            event-driven rolling-horizon simulation
+src/erp/validate.py            plan validator                        (independent of the planner)
+src/erp/stats.py, output.py    statistics and writers
+src/experiments/sensitivity.py sensitivity analysis
+tests/                         SPEC §8 tests, fixtures, reference implementations
 ```
+
+## Repository layout
+
+The repository follows the WDD documentation template (`README.md`, `data/`, `src/`, `tests/`,
+`docs/SPEC.md`, `dev_notes/`). Folders and files:
+
+| Path | Contents | Template |
+|---|---|---|
+| `README.md` | this file | template |
+| `data/Scenarios/` | the scenario inputs of Assignment 1 (read only) | template (`data/`) |
+| `src/erp/`, `src/run.py` | the system package and its CLI entry point | template (`src/`) |
+| `src/experiments/` | the sensitivity analysis script | template (`src/` subfolder) |
+| `tests/` | all tests (`python -m pytest`) | template |
+| `docs/SPEC.md` | the frozen Assignment 1 specification (with a note on paths and IDs at the top) | template |
+| `dev_notes/` | development notes, see below | template |
+| `results/` | tracked reference outputs (`statistics.txt` per scenario, `sensitivity.md`) | extension |
+| `outputs/` | default output folder of `src/run.py` and the sensitivity script; git-ignored | extension |
+| `docs/assignments/` | `Assignment1.pdf`, `Assignment2.pdf` | extension |
+| `dev_notes/prompts/A1/`, `dev_notes/prompts/A2/` | verbatim records of the prompts and answers per assignment | extension |
+| `CLAUDE.md`, `pytest.ini`, `requirements.txt`, `.gitignore` | project rules, pytest config (`pythonpath = src .`), dependencies, ignore list | extension (root files) |
+
+Every extension and its reason is recorded in `dev_notes/DECISIONS.md`, D-21.
+
+## Development notes
+
+`dev_notes/` holds the development notes. Each notes file starts with an index table
+(ID | short name | decision/status | A1 ID), separates entries with `***` and ends with its
+`-999` template entry, which shows the entry format and is not listed in the index.
+
+| File | Entries | Fields |
+|---|---|---|
+| `ASSUMPTIONS.md` | A-entries: assumptions and modelling choices; a frozen A1 preamble (units, formulas) | Date, Who, Context, Options, Analysis, Decision |
+| `DECISIONS.md` | D-entries: design decisions and changes, per phase | Phase, Date, Who, How found, Context, Analysis, Change, Decision (A1 entries keep their extra fields, e.g. Lesson) |
+| `OPENQ.md` | OQ-entries: open questions and their answers | Date, Who, Context, Question, Answer |
+| `TRAPCASES.md` | T-entries: trap cases (expected behaviour on tricky inputs) | Original (A1) line for A1 entries; Date, Who, Context, In/Precondition, Where/Section, Out/Postcondition |
+| `ACTIVEQUEUE.md` | AQ-entries: unsolved problems and ambiguities being worked on | Date, Who, Context, Problem, Options, Current state |
+| `PLAN.md` | an internal plan, not a specification | — |
+| `prompts/` | verbatim records of prompts and answers; never edited | — |
+
+ID convention: IDs below 21 belong to Assignment 1, IDs from 21 on to Assignment 2 (A1 < 21 <= A2).
+The A1 entries keep their A1 numbers, so older references stay valid:
+assumption `[D n]` = A-0n (A-01 ... A-11; `[D add.]` = A-12 ... A-16), decision `Dnn` = D-nn,
+open question `OQ-n` = OQ-0n, trap case `[T n]` / `Tn` = T-0n or T-10. These older forms still
+appear in code comments, tests, `docs/SPEC.md` and the prompts; they are not rewritten.
