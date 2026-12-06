@@ -88,9 +88,9 @@ Who: Daniil Sukhovii (A1); migrated by Claude Code (claude-opus-5-5)
 
 Context: Deadline that cannot be met
 
-Options:
-1. Assign late (A1 ASSUMPTIONS §1 table, Decision column)
-2. Hard deadlines: "hard deadlines would make the plan invalid or force leaving incidents unserved" (A1 SPEC §11 OQ-9, answer)
+Options: — (not recorded in A1)
+
+Related: OQ-09 (its A1 default, which its answer accepts, refers to [D 4])
 
 Analysis: Justify in the report
 
