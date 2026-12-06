@@ -1,3 +1,12 @@
+> **Frozen Assignment 1 specification (tag 1.00.0).** This file is kept unchanged except for this note.
+> Since the migration to the WDD template, code paths in this file (`run.py`, `erp/...`, `experiments/...`)
+> are relative to `src/`, and scenario paths (`Scenarios/...`) are relative to `data/`; `ASSUMPTIONS.md` and
+> `DECISIONS.md` are in `dev_notes/`, and `Assignment1.pdf` is in `docs/assignments/`.
+> The A1 IDs map to the `dev_notes/` IDs as follows: assumption [D n] → A-0n (A-01 ... A-11, and [D add.] →
+> A-12 ... A-16) in `ASSUMPTIONS.md`; decision Dnn → D-nn (D-01 ... D-10) in `DECISIONS.md`; open question
+> OQ-n → OQ-0n (OQ-01 ... OQ-09) in `OPENQ.md`; trap case [T n] / Tn → T-0n or T-10 (T-01 ... T-10) in
+> `TRAPCASES.md`. Test ids such as T-B1, T-C3 or T-SIM-7 in §8 are test names, not trap cases.
+
 # SPEC — Emergency Response Decision-Support System
 
 Status: binding specification of the implemented system (see `README.md`; design decisions in `DECISIONS.md`).
