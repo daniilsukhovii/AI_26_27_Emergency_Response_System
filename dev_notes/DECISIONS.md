@@ -428,7 +428,7 @@ Change: the template was extended as follows (each item: extension — reason).
   17. `CLAUDE.md` — four new rules (folders; -999 formats and IDs from 21; PENDING — student;
      prompts are never edited); the existing rules are unchanged.
 
-Decision: PENDING — student
+Decision: accepted
 
 ***
 ## D-999 — <Short name>
