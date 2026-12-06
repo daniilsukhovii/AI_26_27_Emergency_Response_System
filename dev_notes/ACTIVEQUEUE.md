@@ -107,8 +107,9 @@ Date: 2026-12-06
 
 Who: Claude Code (claude-opus-5-5), during the A2-0 migration (D-21)
 
-Context: The migration lives on branch `a2/migration` (6 commits on top of `5f2db17`). The rules
-of the migration forbid pushing, merging and tagging.
+Context: The migration lives on branch `a2/migration` (7 commits on top of `5f2db17`: the 6
+migration commits 0/5 ... 5/5 and the student's Decision commit `86cfbe9`; then the audit record
+and its MIG-n fixes). The rules of the migration forbid pushing, merging and tagging.
 
 Problem: Until the branch is merged, `main` (and `origin/main`) still has
 `prompts/A1/04_audit_answer.md` with the three PyCharm edits and `Assignment2.pdf` in the root;

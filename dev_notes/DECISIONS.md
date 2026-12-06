@@ -12,7 +12,7 @@
 | D-08 | CSP kernel deviations from SPEC §5.9 | accepted | D08 |
 | D-09 | Ablation runs evaluated themselves with their own simplified model | accepted | D09 |
 | D-10 | Independent audit session (Prompt 4) and fixes (Prompt 5) | accepted, AUD-2 not modified | D10 |
-| D-21 | Migration to the WDD template | PENDING — student | — |
+| D-21 | Migration to the WDD template | accepted | — |
 
 ***
 ## D-01 — Under-specified "return to base" mode (decision #2)
@@ -373,7 +373,7 @@ Phase: A2-0 migration
 
 Date: 2026-12-06
 
-Who: drafted by Claude Code (claude-opus-5-5); decision: Daniil Sukhovii (pending)
+Who: drafted by Claude Code (claude-opus-5-5); decision: Daniil Sukhovii
 
 How found: Migration prompt `dev_notes/prompts/A2/00_migration.md` and the answers in
   `dev_notes/prompts/A2/00a_migration_answers.md`, before any Assignment 2 work.
