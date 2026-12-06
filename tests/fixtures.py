@@ -15,7 +15,8 @@ from pathlib import Path
 from typing import Iterable, Sequence
 
 REPO = Path(__file__).resolve().parent.parent
-SCENARIOS = REPO / "Scenarios"
+SRC = REPO / "src"
+SCENARIOS = REPO / "data" / "Scenarios"
 SCENARIO_DIRS = [SCENARIOS / f"Scenario{k}" for k in (1, 2, 3)]
 
 
@@ -93,7 +94,7 @@ def suite_kills_mutant(tmp_path: Path, plugin_source: str) -> int:
     1 = some test failed (mutant killed), 0 = mutant survived. Tests that call this skip
     themselves inside the nested run (``MUTANT_RUN_ENV``), so the run does not recurse."""
     (tmp_path / "audit_mutant_plugin.py").write_text(textwrap.dedent(plugin_source))
-    env = dict(os.environ, PYTHONPATH=os.pathsep.join([str(tmp_path), str(REPO)]), **{MUTANT_RUN_ENV: "1"})
+    env = dict(os.environ, PYTHONPATH=os.pathsep.join([str(tmp_path), str(SRC), str(REPO)]), **{MUTANT_RUN_ENV: "1"})
     proc = subprocess.run(
         [sys.executable, "-m", "pytest", "-q", "-x", "-p", "audit_mutant_plugin", "-p", "no:cacheprovider",
          "tests"],

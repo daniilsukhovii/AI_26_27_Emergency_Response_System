@@ -1,4 +1,4 @@
-"""Entry point: python run.py --scenario Scenarios/Scenario1 [options]  (SPEC §5.15).
+"""Entry point: python src/run.py --scenario data/Scenarios/Scenario1 [options]  (SPEC §5.15).
 
 Writes plan.json and statistics.txt into the output directory.
 Exit codes: 0 = OK, 1 = plan has validation errors (files are still written), 2 = input error.

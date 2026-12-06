@@ -1,6 +1,6 @@
 """One-factor-at-a-time sensitivity analysis (SPEC §5.16).
 
-    python experiments/sensitivity.py [--scenarios-dir Scenarios] [--out outputs]
+    python src/experiments/sensitivity.py [--scenarios-dir data/Scenarios] [--out outputs]
 
 Baseline: tau = 0.5, after_job = on-site, unobserved_traffic = initial, default multipliers.
 For every scenario and planner in {csp, greedy}: the baseline, then tau in {0.3, 0.7},
@@ -22,9 +22,10 @@ from collections import Counter
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parent.parent
-if str(REPO) not in sys.path:
-    sys.path.insert(0, str(REPO))
+REPO = Path(__file__).resolve().parents[2]
+SRC = REPO / "src"
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
 
 from erp.config import Config  # noqa: E402
 from erp.io_load import load_scenario  # noqa: E402
@@ -105,7 +106,7 @@ def row(scenario: str, planner: str, factor: str, value: str, r: RunResult, b: B
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--scenarios-dir", type=Path, default=REPO / "Scenarios")
+    ap.add_argument("--scenarios-dir", type=Path, default=REPO / "data" / "Scenarios")
     ap.add_argument("--out", type=Path, default=REPO / "outputs")
     ns = ap.parse_args(argv)
     scenarios = sorted(d for d in ns.scenarios_dir.iterdir() if d.is_dir())
