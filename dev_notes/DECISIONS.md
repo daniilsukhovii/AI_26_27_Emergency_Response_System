@@ -397,7 +397,9 @@ Change: the template was extended as follows (each item: extension — reason).
   2. `outputs/` at the root, git-ignored — default output folder of `src/run.py` (relative to
      the working directory) and of the sensitivity script; moving it would change behaviour.
   3. `docs/assignments/` — holds `Assignment1.pdf` and `Assignment2.pdf` (the latter was
-     committed in the root on main and moved here in Migration 1/5 at the student's request).
+     committed in the root on main by the student first (90fe24a) and moved here in Migration 1/5
+     at the student's request (given in the chat of the migration session, not recorded in
+     00/00a; confirmed by the student in 00c)).
   4. `dev_notes/prompts/A1/` and `dev_notes/prompts/A2/` — verbatim records of prompts and
      answers, byte-identical to their last committed versions (A1: 1.00.0; A2: the branch base);
      `04_audit_answer.md` was first restored to its 1.00.0 text (Migration 0/5).
