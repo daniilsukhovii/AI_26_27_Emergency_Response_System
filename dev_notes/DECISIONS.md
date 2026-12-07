@@ -457,6 +457,46 @@ Audit: findings of the independent check (`dev_notes/prompts/A2/00b_migration_ve
 Decision: accepted
 
 ***
+
+## D-22 — The intelligence agent was reading the generator's hidden code
+
+Phase: A2-1 recon
+
+Date: 2026-12-06
+
+Who: Daniil Sukhovii
+
+How found: the agent's report (`dev_notes/prompts/A2/01_recon_answer.md`, the “Hidden code” section
+  and R1) and its chat messages.
+
+Context: For R1, the agent read `incident_generator.py` and `demand_process.py`. The goal is to
+  check how `release_until` works. Assignment 2 §2.2 prohibits the use of
+  hidden demand rules, seeds, and future strings as model inputs. Reading the code
+  is not prohibited, but this constitutes the use of an LLM, which must be disclosed.
+
+Analysis:
+  - The report does not include any numerical generator parameters: intensities, patterns, weights,
+    or schedules.
+  - The R4/R5 figures were calculated solely from the generated CSV files and the public files in the `city/` directory.
+  - The following items were included in the report from the code:
+    - names of hidden functions;
+    - a qualitative description of `--demand-scale`: it scales the main flow, while a small separate
+      group of incidents is not scaled (`demand_process.py:90-112`);
+    - the very fact that the generator has its own division of the city into districts (`load_city`).
+  - None of this serves as input to the model. The training zones (OQ-32) are defined
+    from the public graph, not from the generator’s districts.
+  - Risk: if a decision is later based on these qualitative facts,
+    it would constitute knowledge of hidden rules.
+  - 
+Change:
+  1. `CLAUDE.md`: Prohibit the import and execution of hidden modules and functions from
+     the R1 list. Only `IncidentGenerator(...)` and `release_until(t)`
+     are allowed in the simulation harness.
+  2. `SPEC_A2.md`: leak test — `src/` does not import hidden modules.
+  3. Report, LLM page: mention this case and what from it made it into the report.
+
+Decision: accepted
+***
 ## D-999 — <Short name>
 
 <This is a template and should remain at the bottom of the file, but not be presented in tables.>
