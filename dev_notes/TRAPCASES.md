@@ -14,6 +14,14 @@ Source: A1 `ASSUMPTIONS.md` §3, "Trap cases (expected behaviour, written before
 | T-08 | Fractional seconds | tested (2 test functions) | [T 8] / trap 8 |
 | T-09 | New incident while a responder is driving | tested (2 test functions) | [T 9] / trap 9 |
 | T-10 | Node with all outgoing roads removed | tested (2 test functions) | [T 10] / trap 10 |
+| T-21 | Two-skill incident, both single coverers busy | not yet tested | — |
+| T-22 | "Available" but off duty at t = 0 | not yet tested | — |
+| T-23 | Job that runs past the end of a shift | not yet tested | — |
+| T-24 | Incident released between ticks | not yet tested | — |
+| T-25 | Queue at 43 200 s | not yet tested | — |
+| T-26 | One responder in two teams | not yet tested | — |
+| T-27 | Model after save and load | not yet tested | — |
+| T-28 | No recent incidents at the start of the day | not yet tested | — |
 
 ***
 ## T-01 — No capable responder
@@ -184,6 +192,140 @@ In/Precondition: All outgoing roads of a node are removed
 Where/Section: `tests/test_traps.py::test_T10_isolated_start_injected`, `tests/test_traps.py::test_T10_isolated_start_pipeline`; `docs/SPEC.md` §8.7, row T10
 
 Out/Postcondition: a responder at that node cannot be dispatched; incidents it could serve go to other responders or become "unhandled"; no crash.
+
+***
+## T-21 — Two-skill incident; both single coverers busy
+
+Date: 2026-12-07
+
+Who: Daniil Sukhovii
+
+Context: A-21, A-22. Verifies that the command is actually used and that time is counted
+  from the arrival of the last one.
+
+In/Precondition: incident requiring Medical emergency AND Rescue; R5 and R10 are occupied until t = 2000; on duty
+  are a paramedic from Medical emergency and a firefighter from Rescue, both with different response times.
+
+Where/Section: <test after SPEC_A2>
+
+Out/Postcondition: a pair is assigned; service begins upon the arrival of the later
+  member; response time and deadline are counted from this moment; both
+  are occupied until the end of service.
+
+***
+## T-22 — “Available,” but not in the change set at t = 0
+
+Date: 2026-12-07
+
+Who: Daniil Sukhovii
+
+Context: A-23 c. Verifies that availability does not override the shift.
+
+In/Precondition: responder Available, time_until_available = 0, the first shift begins
+  at 3600; an incident that only this responder can handle, at t = 100.
+
+Where/Section: <test after SPEC_A2>
+
+Out/Postcondition: departure no earlier than 3600; the validator marks any departure before 3600 as an error.
+
+***
+## T-23 — Work that extends beyond the end of the shift
+
+Date: 2026-12-07
+
+Who: Daniil Sukhovii
+
+Context: A-23, variants 1 and a.
+
+In/Precondition: the shift ends at 7,200; departure at 7,000; work continues until 8,000;
+  the next shift begins at 10,800.
+
+Where/Section: <test after SPEC_A2>
+
+Out/Postcondition: work ends at 8,000 (overtime, 800 seconds in the statistics); from 8,000
+  to 10,800, no responder is assigned; at 10,800, the responder is at start_location.
+  With the strict flag (A-23, option 2), this departure is not permitted.
+
+***
+## T-24 — An Incident Between the Tiks
+
+Date: 2026-12-07
+
+Who: Daniil Sukhovii
+
+Context: A-24. Checks `release_until` and the absence of prior knowledge.
+
+In/Precondition: Δ = 15; incident with timestamp = 107.
+
+Where/Section: <test after SPEC_A2>
+
+Out/Postcondition: The incident is first observed at t = 120; no departure to it occurs before 120;
+  in ablation mode (A-24, option 2), the decision is made at 107.
+
+***
+## T-25 — Queue at 43,200 s
+
+Date: 2026-12-07
+
+Who: Daniil Sukhovii
+
+Context: A-25.
+
+In/Precondition: At 43,200, there are two unassigned incidents in the queue; one task continues until 43,500.
+
+Where/Section: <test after SPEC_A2>
+
+Out/Postcondition: both incidents are “unhandled (end of day)”; the job completes
+  at 43,500; after 43,200, there are no new dispatches; the program does not hang.
+
+***
+## T-26 — One responder on two teams
+
+Date: 2026-12-07
+
+Who: Daniil Sukhovii
+
+Context: A-21, A-22. CSP Constraints.
+
+In/Precondition: Two two-skill incidents occur simultaneously; each minimal pair for both
+  contains the same responder X.
+
+Where/Section: <test after SPEC_A2>
+
+Out/Postcondition: X does not work simultaneously in two teams; the second incident is waiting for or
+  receiving another team; the validator flags any overlap as an error.
+
+***
+## T-27 — Model after saving and loading
+
+Date: 2026-12-07
+
+Who: Daniil Sukhovii
+
+Context: A-26, A-29. Reproducibility of a frozen evaluation.
+
+In/Precondition: a trained model, saved along with its configuration and preprocessing;
+  loaded in a new process; the same evaluation day.
+
+Where/Section: <test after SPEC_A2>
+
+Out/Postcondition: the predictions and plan.json are byte-for-byte identical before saving and after
+  loading.
+
+***
+## T-28 — No recent incidents reported at the start of the day
+
+Date: 2026-12-07
+
+Who: Daniil Sukhovii
+
+Context: A-26. The data for the last 30–60 minutes are empty; the first incident of the day occurs at 0–674 s (R4).
+
+In/Precondition: t = 0…600, no released incidents.
+
+Where/Section: <test after SPEC_A2>
+
+Out/Postcondition: The forecast exists and is equal to the hourly average; no divisions by zero or NaN.
 
 ***
 ## T-999 — <Short name>
