@@ -1,6 +1,6 @@
 # Open questions
  
-Source: A1 `SPEC.md` §11 (now `../docs/SPEC.md` §11). All questions resolved by the student on 2026-11-08; answers are binding for the implementation.
+Source: A1 `SPEC.md` §11 (now `docs/SPEC.md` §11). All questions resolved by the student on 2026-11-08; answers are binding for the implementation.
  
 | ID | Short name | Decision/status | A1 ID |
 |---|---|---|---|
@@ -28,11 +28,11 @@ Source: A1 `SPEC.md` §11 (now `../docs/SPEC.md` §11). All questions resolved b
 | OQ-33 | Workload and number of generated days | Answered: A-29 | — |
 | OQ-34 | Validator codes that replace E204 for teams | Accepted: proposal (option 2) | — |
 | OQ-35 | E501 when the end of the day leaves incidents unhandled | Accepted: proposal (option 1) | — |
-| OQ-36 | A2 rules in the A1 profile and byte-identical `../results` | PENDING — student | — |
+| OQ-36 | A2 rules in the A1 profile and byte-identical `results/` | Accepted: proposal (a), (b); (c) changed; A-32 updated | — |
 | OQ-37 | Departure and commitment of a team | Accepted: proposal (c) | — |
 | OQ-38 | Planned destination of a forecast move that has not started | Accepted: proposal (option 1) | — |
 | OQ-39 | A-24 option 2 ablation with the generator | Accepted: proposal (option 1) | — |
-| OQ-40 | Duty edge cases | PENDING — student | — |
+| OQ-40 | Duty edge cases | Accepted: (a), (c) as proposed; (b) changed | — |
 | OQ-41 | Feature vector of the MLP | Accepted: proposal (d = 32) | — |
 | OQ-42 | MLP architecture and training settings | Accepted: proposal | — |
 | OQ-43 | Persistence forecast | Accepted: proposal | — |
@@ -378,7 +378,7 @@ Who: Claude Code (claude-opus-5-5), SPEC_A2 draft (dev_notes/prompts/A2/02_spec_
 
 Context: OQ-25 is answered by A-22 i (one entry per responder, the same `incident_id` once per
   team member), but "which validator rules replace E204" was left for SPEC_A2 §7. A1 E204 rejects
-  any second entry for an incident (`../src/erp/validate.py` `reconstruct_timeline`), and the A1 test
+  any second entry for an incident (`src/erp/validate.py` `reconstruct_timeline`), and the A1 test
   `test_E204_duplicate_incident` appends an exact copy of an entry. A-21 allows teams of at most two
   members, and only minimal covers.
   Options: (1) new codes E205–E207 replace E204 completely, and the A1 test is changed to expect
@@ -423,11 +423,11 @@ Answer: Accepted: proposal (option 1). A1 profile: E501 unchanged. A2 profile: n
     absent incident gets W501, W502 or the new W503 "unhandled (end of day)" (SPEC_A2 §7.2, §7.3).
 
 ***
-## OQ-36 — A2 rules in the A1 profile and byte-identical `../results`
+## OQ-36 — A2 rules in the A1 profile and byte-identical `results/`
 
-Date: 2026-12-09
+Date: 2026-12-09; answer recorded 2026-12-09
 
-Who: Claude Code (claude-opus-5-5), SPEC_A2 draft (dev_notes/prompts/A2/02_spec_a2.md)
+Who: Claude Code (claude-opus-5-5), SPEC_A2 draft (dev_notes/prompts/A2/02_spec_a2.md); answer: Daniil Sukhovii.
 
 Context: A-32: "shifts, releases and the end of the day (A-23 … A-25) apply in both modes.
   Regression test: on data/Scenarios/Scenario1-3 both modes reproduce results/." Three A2 rules
@@ -437,7 +437,7 @@ Context: A-32: "shifts, releases and the end of the day (A-23 … A-25) apply in
   dispatches and response times would change.
   (b) New statistics lines (overtime, 1-/2-skill split, A-29) and new `Config` fields printed by
   `Config.describe()` would change `results/Scenario*/statistics.txt` and the "Baseline:" line of
-  `../results/sensitivity.md`.
+  `results/sensitivity.md`.
   (c) A-36: at the end of the all-day shift (43 200 s) every responder that is not at its
   start_location drives back. E501 / W502 use the final positions (OQ-06), so these could change.
   Proposal (not a decision): in the A1 profile (no shifts.csv): (a) decision times follow the A1 rule
@@ -447,10 +447,15 @@ Context: A-32: "shifts, releases and the end of the day (A-23 … A-25) apply in
   overtime) still applies; none of it changes A1 outputs.
 
 Question: Which A2 rules are switched off or changed in the A1 profile, so that both kernel modes reproduce
-  `../results` byte for byte? In particular: which decision times, which statistics.txt content, and
+  `results/` byte for byte? In particular: which decision times, which statistics.txt content, and
   which final positions for E501 / W502?
 
-Answer: PENDING — student
+Answer: Accepted for (a) and (b); (c) changed. In the A1 profile (no shifts.csv):
+    (a) decision times follow the A1 rule (A-24 option 2, from the CSV); (b) no A2 lines in
+    statistics.txt, `describe()` unchanged, A2 settings only in `describe_a2()`, printed only in the
+    A2 profile; (c) there is no shift end, so A-36 does not apply: no drive back and no overtime;
+    E501 / W502 use the final positions as in A1. A-32 is updated: "both modes" means both kernel
+    modes. Every other A2 rule applies unchanged (SPEC_A2 §0.2).
 
 ***
 ## OQ-37 — Departure and commitment of a team
@@ -536,9 +541,9 @@ Answer: Accepted: proposal (option 1). The ablation runs only with CSV replay
 ***
 ## OQ-40 — Duty edge cases
 
-Date: 2026-12-09
+Date: 2026-12-09; answer recorded 2026-12-09
 
-Who: Claude Code (claude-opus-5-5), SPEC_A2 draft (dev_notes/prompts/A2/02_spec_a2.md)
+Who: Claude Code (claude-opus-5-5), SPEC_A2 draft (dev_notes/prompts/A2/02_spec_a2.md); answer: Daniil Sukhovii.
 
 Context: A-23 and A-36 do not cover three cases: (a) a job that is still running when the
   responder's next shift starts (possible when a team member waits long for its partner; gaps between
@@ -555,7 +560,12 @@ Question: (a) What happens to a responder whose job is still running when its ne
   the strict flag, must the A-36 drive back also end before shift_end? (c) Are touching shift
   intervals one shift or two?
 
-Answer: PENDING — student
+Answer: (a) Accepted: the job is not interrupted (T-09); when it ends the responder is on
+    duty, so the after-job rule of the mode applies instead of A-36. (b) Changed: "work completed"
+    follows A-36, so it includes the drive back: under the strict flag a departure is allowed only if
+    F + T(loc(i), start_location(m)) ≤ shift_end for every member m; the drive term is 0 if there is
+    no route back, and in the A1 profile, where A-36 does not apply (OQ-36 c). (c) Accepted:
+    touching intervals are merged into one, with warning I017 (SPEC_A2 §3.2, §3.3, E406).
 
 ***
 ## OQ-41 — Feature vector of the MLP

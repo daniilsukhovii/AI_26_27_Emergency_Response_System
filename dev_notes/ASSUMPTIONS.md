@@ -29,7 +29,7 @@
 | A-29 | Evaluation protocol | 96/24 days (seed 42), 30 evaluation days (seed 73), scale 1.0 + 1.3 stress | — |
 | A-30 | Forbidden inputs and the generator access point | One harness module; static AST test | — |
 | A-31 | Waiting station with --after-job forecast | Own-type station with minimal expected travel time; zone weight = share of required skills held, last 60 min | — |
-| A-32 | A1 kernels and the team kernels | A1 kernels unchanged; team kernels by default; `--a1-kernels` | — |
+| A-32 | A1 kernels and the team kernels | A1 kernels unchanged; team kernels by default; `--a1-kernels`; A1 profile keeps A1 timing and output, no A-36 | — |
 | A-33 | Forecast target and its window | Truncated window [t, min(t + 1800, 43 200)); grid 180 s | — |
 | A-34 | Forecast at the start of the day | Hourly-mean fallback for t < W; t < W samples in training, not in evaluation | — |
 | A-35 | Feature window W | W = 1800 s | — |
@@ -586,7 +586,7 @@ Decision: 2, b, with:
 ***
 ## A-32 — A1 kernels and the team kernels
 
-Date: 2026-12-08
+Date: 2026-12-09
 
 Who: Daniil Sukhovii
 
@@ -600,10 +600,15 @@ Options:
 2. Change the A1 signatures.
 
 Decision: 1. The new team kernels are the default. `--a1-kernels` runs the A1 kernels
-  unchanged (values = single responders, A-12); shifts, releases and the end of
-  the day (A-23 … A-25) apply in both modes. Regression test: on
-  data/Scenarios/Scenario1-3 both modes reproduce results/.
-  Without the ‘shifts.csv’ file, every responder is on duty all day.
+  unchanged (values = single responders, A-12). "Both modes" means both kernel
+  modes: on A2 days (with shifts.csv), shifts, releases and the end of the day
+  (A-23 … A-25) and A-36 apply in both of them.
+  A1 profile (data/Scenarios/Scenario1-3, no shifts.csv; OQ-36): every responder
+  is on duty all day and there is no shift end, so A-36 does not apply (no drive
+  back, no overtime); decisions follow the A1 event timing (A-24 option 2, from
+  the CSV); statistics.txt has no A2 lines and Config.describe() is unchanged.
+  Regression test: on data/Scenarios/Scenario1-3 both kernel modes reproduce
+  results/ byte for byte.
 
 ***
 ## A-33 — Forecast target and its window
