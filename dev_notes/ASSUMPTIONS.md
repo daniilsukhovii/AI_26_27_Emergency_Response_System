@@ -33,6 +33,7 @@
 | A-33 | Forecast target and its window | Truncated window [t, min(t + 1800, 43 200)); grid 180 s | — |
 | A-34 | Forecast at the start of the day | Hourly-mean fallback for t < W; t < W samples in training, not in evaluation | — |
 | A-35 | Feature window W | W = 1800 s | — |
+| A-36 | End of a shift | Drive back to start_location after the shift, also after 43 200 s; counted as overtime | — |
 
 ***
 ## Preamble (A1, frozen)
@@ -580,7 +581,7 @@ Decision: 2, b, with:
   (saved with the preprocessing, T-27). If Σ_z p̂_z(t) · w_z(r, t) = 0, option 2a.
   Ties: natural_key of the station id. The move follows the rules of
   --after-job return (D-01); only the destination differs. A responder whose
-  job ends off duty does not move (A-23 a).
+  job ends off duty drives back to its start_location (A-36).
 
 ***
 ## A-32 — A1 kernels and the team kernels
@@ -695,6 +696,42 @@ Analysis: Check on the 96 training days (seed 42), 9 zones of A-27: forecast =
   This is a smoothed-persistence proxy, not the MLP.
 
 Decision: W = 1800 s.
+
+***
+## A-36 — End of a shift
+
+Date: 2026-12-09
+
+Who: Daniil Sukhovii
+
+Context: OQ-27, A-23 a. Every responder's start_location is a station of its own
+  type (responders.csv); gaps between shifts are 7 200 s; median route 543 s (R4);
+  17 of 70 shifts end at 43 200 s.
+
+Options:
+1. When its shift ends, or at the end of its overtime job (A-23, option 1), a
+   responder that is not at its start_location drives back to it by the A*
+   route, off duty, by the rules of --after-job return (D-01).
+2. The same, but to the nearest station of its own type; the next shift starts
+   there (replaces A-23 a).
+3. No move; A-23 a places the responder at start_location at its next shift start.
+Drive time after shift_end: a. counted as overtime; b. reported separately.
+
+Analysis: Returning the vehicle and the equipment is part of the job, so the
+  drive back is overtime (a), and it also happens after 43 200 s. Option 1 does
+  not change dispatch: off-duty responders are not dispatched (A-23 c), and the
+  next shift starts at start_location either way; it makes A-23 a physical, as
+  the drive always ends within the 2-h gap. Option 2 changes A-23 a / b and the
+  baseline, and the hot zone lasts about an hour (R5), so the end position says
+  little about demand 2 h later.
+
+Decision: 1 + a, in every --after-job mode and also after 43 200 s.
+  A move in progress at shift_end (return, or a forecast move of A-31) is
+  finished first; the drive to start_location starts from where it ends.
+  No route back: the responder stays where it is (as OQ-07); A-23 a places it at
+  start_location at the start of its next shift.
+  Overtime of a shift = max(0, t_back − shift_end), where t_back is the arrival
+  at start_location, or the end of the last job if there is no route back.
 
 ***
 ## A-999 — <Short name>

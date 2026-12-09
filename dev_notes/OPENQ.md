@@ -1,7 +1,7 @@
 # Open questions
-
+ 
 Source: A1 `SPEC.md` §11 (now `docs/SPEC.md` §11). All questions resolved by the student on 2026-11-08; answers are binding for the implementation.
-
+ 
 | ID | Short name | Decision/status | A1 ID |
 |---|---|---|---|
 | OQ-01 | HMM first step | Accepted: default | OQ-1 |
@@ -13,19 +13,19 @@ Source: A1 `SPEC.md` §11 (now `docs/SPEC.md` §11). All questions resolved by t
 | OQ-07 | Return mode without a route back | Accepted: default | OQ-7 |
 | OQ-08 | Greedy baseline | Accepted: default | OQ-8 |
 | OQ-09 | Deadline misses in the validator | Accepted: default | OQ-9 |
-| OQ-21 | Several responders for one incident | PENDING — student | — |
-| OQ-22 | One responder covering several skills of one incident | PENDING — student | — |
-| OQ-23 | Service start when team members arrive at different times | PENDING — student | — |
-| OQ-24 | Handled, deadline met and response time for a multi-skill incident | PENDING — student | — |
-| OQ-25 | A team in plan.json | PENDING — student | — |
-| OQ-26 | `availability` columns versus shifts at t = 0 | PENDING — student | — |
-| OQ-27 | Dispatch near the end of a shift | PENDING — student | — |
-| OQ-28 | Responder whose shift ends during a job | PENDING — student | — |
-| OQ-29 | Planning an off-duty responder for a later job | PENDING — student | — |
-| OQ-30 | Decision times with `release_until` | PENDING — student | — |
-| OQ-31 | End of the 12-hour day | PENDING — student | — |
-| OQ-32 | Spatial unit for demand statistics | PENDING — student | — |
-| OQ-33 | Workload and number of generated days | PENDING — student | — |
+| OQ-21 | Several responders for one incident | Answered: A-21 | — |
+| OQ-22 | One responder covering several skills of one incident | Answered: A-21 | — |
+| OQ-23 | Service start when team members arrive at different times | Answered: A-22 | — |
+| OQ-24 | Handled, deadline met and response time for a multi-skill incident | Answered: A-22 | — |
+| OQ-25 | A team in plan.json | Answered: A-22 (E204 replacement in SPEC_A2 §7) | — |
+| OQ-26 | `availability` columns versus shifts at t = 0 | Answered: A-23 | — |
+| OQ-27 | Dispatch near the end of a shift | Answered: A-23, A-36 | — |
+| OQ-28 | Responder whose shift ends during a job | Answered: A-23 | — |
+| OQ-29 | Planning an off-duty responder for a later job | Answered: A-23 | — |
+| OQ-30 | Decision times with `release_until` | Answered: A-24 | — |
+| OQ-31 | End of the 12-hour day | Answered: A-25 | — |
+| OQ-32 | Spatial unit for demand statistics | Answered: A-27 | — |
+| OQ-33 | Workload and number of generated days | Answered: A-29 | — |
 
 ***
 ## OQ-01 — HMM first step
@@ -155,171 +155,206 @@ Answer: Accepted: default. Reason: some deadlines cannot be met by any responder
 ***
 ## OQ-21 — Several responders for one incident
 
-Date: 2026-12-06
+Date: 2026-12-06; answer recorded 2026-12-08
 
-Who: Claude Code (claude-opus-5-5), A2 recon (dev_notes/prompts/A2/01_recon.md)
+Who: Claude Code (claude-opus-5-5), A2 recon (dev_notes/prompts/A2/01_recon.md); answer: Daniil Sukhovii.
 
 Context: Assignment 2 §2.2: a multi-skill incident "can only be resolved if all skills are on scene". The package README: "Resolve an incident only when all required skills are on scene." Neither text says whether the skills may come from different responders. A-12 says one responder per incident. In 120 generated days (seed 42, 48,862 incidents), every incident can be covered by one responder that is on duty at its timestamp (report R4). For some combinations the single-responder choice is small: `Medical emergency;Rescue` has 1–2 single coverers on duty in every hour (R5, R10), but 18–40 two-responder teams. `Security;First aid` has 0–2 single coverers on duty, but 21–50 two-responder teams (report R6, item 11).
 
 Question: May several responders together serve one incident, with the union of their skills covering the required skills? Or does A-12 (one responder per incident) stay in force?
 
-Answer: PENDING — student
+Answer: Yes (A-21, decision 2). An incident is served by a team of at most two
+    responders whose skills together cover all required skills; a pair is allowed only if
+    neither member covers the incident alone (minimal covers). A-21 replaces A-12.
 
 ***
 ## OQ-22 — One responder covering several skills of one incident
 
-Date: 2026-12-06
+Date: 2026-12-06; answer recorded 2026-12-08
 
-Who: Claude Code (claude-opus-5-5), A2 recon (dev_notes/prompts/A2/01_recon.md)
+Who: Claude Code (claude-opus-5-5), A2 recon (dev_notes/prompts/A2/01_recon.md); answer: Daniil Sukhovii.
 
 Context: The responders have 2–4 skills each (report R2). All 19,612 two-skill incidents in the generated days have at least one responder in the roster who holds both skills (report R4). The sources do not say whether one responder on scene counts for every required skill it holds, or whether each required skill needs its own responder.
 
 Question: Does one responder that holds several of an incident's required skills cover all of those skills at once? Or must each required skill be covered by a different responder?
 
-Answer: PENDING — student
+Answer: Yes (A-21, decision 2). A responder that holds all required skills covers
+    the incident alone; a second responder is added only when no single member covers it
+    (minimal covers).
 
 ***
 ## OQ-23 — Service start when team members arrive at different times
 
-Date: 2026-12-06
+Date: 2026-12-06; answer recorded 2026-12-08
 
-Who: Claude Code (claude-opus-5-5), A2 recon (dev_notes/prompts/A2/01_recon.md)
+Who: Claude Code (claude-opus-5-5), A2 recon (dev_notes/prompts/A2/01_recon.md); answer: Daniil Sukhovii.
 
 Context: This applies only if OQ-21 allows teams. A-01 defines `time` as the departure time of one responder. The A1 rule says work lasts `time_required` seconds after arrival (A1 §3.2; README: "The work duration is `time_required` seconds after arrival"). With several responders, arrivals differ. The sources do not say when the work starts, or how long an early member is occupied.
 
 Question: When does the `time_required` work start if the team members arrive at different times (first arrival, last arrival, or another rule)? When is each member free again?
 
-Answer: PENDING — student
+Answer: A-22, option 1. Service (`time_required`) starts when the last team member
+    arrives. Members who arrive earlier wait on site and stay occupied; every member is free
+    again at the end of the service, after which the after-job rule applies (A-02, A-31).
+    Trap case: T-21.
 
 ***
 ## OQ-24 — Handled, deadline met and response time for a multi-skill incident
 
-Date: 2026-12-06
+Date: 2026-12-06; answer recorded 2026-12-08
 
-Who: Claude Code (claude-opus-5-5), A2 recon (dev_notes/prompts/A2/01_recon.md)
+Who: Claude Code (claude-opus-5-5), A2 recon (dev_notes/prompts/A2/01_recon.md); answer: Daniil Sukhovii.
 
 Context: A-09 (response time = arrival − timestamp), A-10 (% of deadlines met over all incidents) and the A1 deadline rule ("latest time at which the responder must arrive") each assume one arrival per incident. 40.1 % of the generated incidents need two skills (report R4). Today `erp/stats.py` `compute_statistics` takes one timeline entry per incident (report R6).
 
 Question: For an incident whose skills arrive with different responders or at different times: when is it "handled", when is its deadline "met", and which arrival defines its response time? Is an incident with only part of its skills on scene counted as handled?
 
-Answer: PENDING — student
+Answer: A-22, metrics a–c. Handled = all team members have arrived (an incident
+    with only part of its skills on scene is not handled). Response time = last arrival −
+    timestamp. Deadline met if the last arrival ≤ deadline. Trap case: T-21.
 
 ***
 ## OQ-25 — A team in plan.json
 
-Date: 2026-12-06
+Date: 2026-12-06; answer recorded 2026-12-08
 
-Who: Claude Code (claude-opus-5-5), A2 recon (dev_notes/prompts/A2/01_recon.md)
+Who: Claude Code (claude-opus-5-5), A2 recon (dev_notes/prompts/A2/01_recon.md); answer: Daniil Sukhovii.
 
 Context: Assignment 2 §2.1: "Existing output formats … continue to apply unless changed below". §2.2 changes no output format. A1 `plan.json` entries carry one `responder_id` and one `incident_id`. The A1 validator rejects a second entry for the same incident (E204, `erp/validate.py` `reconstruct_timeline`). This applies only if OQ-21 allows teams.
 
 Question: How does `plan.json` record several responders serving one incident? For example: one entry per responder with the same `incident_id`, or a changed format. Which validator rules replace E204?
 
-Answer: PENDING — student
+Answer: A-22, plan.json i: one entry per responder in the A1 format; the same
+    `incident_id` may occur once per team member. Which validator rules replace E204:
+    E204 is replaced by validator codes defined in SPEC_A2 §7. Related trap case: T-26.
 
 ***
 ## OQ-26 — `availability` columns versus shifts at t = 0
 
-Date: 2026-12-06
+Date: 2026-12-06; answer recorded 2026-12-08
 
-Who: Claude Code (claude-opus-5-5), A2 recon (dev_notes/prompts/A2/01_recon.md)
+Who: Claude Code (claude-opus-5-5), A2 recon (dev_notes/prompts/A2/01_recon.md); answer: Daniil Sukhovii.
 
 Context: In `responders.csv` all 30 responders are `Available` with `time_until_available = 0`. In `shifts.csv`, 13 of them (R2, R3, R8, R9, R10, R12, R13, R18, R19, R22, R23, R28, R29) are not on duty at t = 0 (report R3). The README: "Check duty and availability separately." The A1 code treats `Available` as free at 0 (A-02 context, `Responder.free_at_start`). In the A1 run on training day 0, 16 dispatches happened before the responder's first shift (report R6).
 
 Question: How do `availability` / `time_until_available` combine with the shift intervals? In particular, what does `Available` mean for a responder that is off duty at t = 0?
 
-Answer: PENDING — student
+Answer: A-23 c. Duty and availability are checked separately: only a responder
+    that is both on duty and available may be assigned; `availability` /
+    `time_until_available` only say whether the responder is busy. A responder that is
+    `Available` but off duty at t = 0 is not busy, but cannot depart before its
+    `shift_start`; it may be planned with departure ≥ `shift_start` (A-23 b). Trap case: T-22.
 
 ***
 ## OQ-27 — Dispatch near the end of a shift
 
-Date: 2026-12-06
+Date: 2026-12-06; answer recorded 2026-12-08
 
-Who: Claude Code (claude-opus-5-5), A2 recon (dev_notes/prompts/A2/01_recon.md)
+Who: Claude Code (claude-opus-5-5), A2 recon (dev_notes/prompts/A2/01_recon.md); answer: Daniil Sukhovii.
 
 Context: A shift is `[shift_start, shift_end)` (Assignment 2 §2.2). Jobs last 360–2400 s plus travel (report R4). For 1,818 of 48,862 incidents (3.72 %), every single responder that covers the incident and is on duty at release ends its shift before `deadline + time_required`. In the A1 run on training day 0, 8 jobs finished after the responder's shift ended (report R6). The sources do not say whether a job may run past `shift_end`.
 
 Question: May a responder be dispatched to a job that it cannot finish (or reach) before its `shift_end`? If yes, does it finish the job past the end of the shift? Does it then return to its base or stay where it is?
 
-Answer: PENDING — student
+Answer: A-23, option 1: a departure is allowed at any time during a shift, and a job
+    that runs past `shift_end` is finished as overtime. Option 2 (departure only if the job
+    ends before `shift_end`) is a flag. After the job the responder drives back to its
+    `start_location` by the A* route (A-36), in every `--after-job` mode and also after
+    43 200 s; the drive is part of the overtime. If no route back exists, it stays where it
+    is, and A-23 a places it at its `start_location` at the start of its next shift.
+    Trap cases: T-23, T-25.
 
 ***
 ## OQ-28 — Responder whose shift ends during a job
 
-Date: 2026-12-06
+Date: 2026-12-06; answer recorded 2026-12-08
 
-Who: Claude Code (claude-opus-5-5), A2 recon (dev_notes/prompts/A2/01_recon.md)
+Who: Claude Code (claude-opus-5-5), A2 recon (dev_notes/prompts/A2/01_recon.md); answer: Daniil Sukhovii.
 
 Context: Assignment 2 §3: "distinguish being free from being on duty". The A1 code has only one state, `free_at` (`ResponderState`). All 30 responders have 2–3 shift intervals with off-duty gaps between them (report R3). A-02 (`on-site`) leaves a responder at the incident location after a job. The sources do not say where an off-duty responder is, or where it begins its next shift.
 
 Question: What are the states of a responder in the middle of a job when its shift ends: on duty or off duty, free or busy? Where is a responder when its next shift starts: at its last position or at its `start_location`?
 
-Answer: PENDING — student
+Answer: A-23, option 1: the responder finishes the job as overtime, i.e. it is off
+    duty and busy until the job ends, then off duty and not busy until its next shift. At
+    the start of its next shift it is at its `start_location` (A-23 a). Trap case: T-23.
 
 ***
 ## OQ-29 — Planning an off-duty responder for a later job
 
-Date: 2026-12-06
+Date: 2026-12-06; answer recorded 2026-12-08
 
-Who: Claude Code (claude-opus-5-5), A2 recon (dev_notes/prompts/A2/01_recon.md)
+Who: Claude Code (claude-opus-5-5), A2 recon (dev_notes/prompts/A2/01_recon.md); answer: Daniil Sukhovii.
 
 Context: OQ-04(a) put busy responders into the CSP domains, departing at their `free_at`. With shifts, a responder can also be off duty now and on duty later in the same day. The roster is public (Assignment 2 §2.2), so the start of the next shift is known in advance.
 
 Question: May the planner put an off-duty responder into a domain, or reserve it for a pending incident, with departure at its next `shift_start`? Or are only on-duty responders candidates?
 
-Answer: PENDING — student
+Answer: Yes (A-23 b). An off-duty responder may be planned for a later job with a
+    departure time ≥ its next `shift_start`; the assignment is committed only at departure
+    (as busy responders in OQ-04 a). Trap case: T-22.
 
 ***
 ## OQ-30 — Decision times with `release_until`
 
-Date: 2026-12-06
+Date: 2026-12-06; answer recorded 2026-12-08
 
-Who: Claude Code (claude-opus-5-5), A2 recon (dev_notes/prompts/A2/01_recon.md)
+Who: Claude Code (claude-opus-5-5), A2 recon (dev_notes/prompts/A2/01_recon.md); answer: Daniil Sukhovii.
 
 Context: A-03: decisions at events (an incident appears / a responder becomes free). `erp/simulate.py` finds the next event from the timestamps of incidents that have not yet been released (line 101). `release_until(t)` returns incidents with `timestamp <= t`; it does not tell when the next incident will come. The README example steps once per 60 s; it says "You can choose a timing resolution appropriate to your model". With 60-s steps, an incident waited up to 59 s before release on training day 0 (report R1).
 
 Question: At which simulation times does the system call `release_until` and the planner? Fixed steps (which size), responder events plus fixed steps, or another rule? Is the next incident's timestamp an allowed input to the simulation clock?
 
-Answer: PENDING — student
+Answer: A-24, option 1. `release_until(t)` and the planner run at events: a
+    responder becomes free, a shift boundary, and a tick every Δ = 15 s. The next incident's
+    timestamp is not an input to the clock. Option 2 (the A1 rule: an event at the next
+    incident's timestamp) is kept only as an ablation that measures the delay. Trap case:
+    T-24.
 
 ***
 ## OQ-31 — End of the 12-hour day
 
-Date: 2026-12-06
+Date: 2026-12-06; answer recorded 2026-12-08
 
-Who: Claude Code (claude-opus-5-5), A2 recon (dev_notes/prompts/A2/01_recon.md)
+Who: Claude Code (claude-opus-5-5), A2 recon (dev_notes/prompts/A2/01_recon.md); answer: Daniil Sukhovii.
 
 Context: Days are 12 h; the last timestamp is 43,198 s. 542 of 48,862 incidents have a deadline after 43,200 s (maximum 45,720 s). Every shift ends at or before 43,200 s, so after the end of the day nobody is on duty (report R3, R4).
 
 Question: Does the simulation stop at 43,200 s or continue until all released incidents are served? Who can serve incidents that are still pending or in progress at 43,200 s? How are such incidents counted?
 
-Answer: PENDING — student
+Answer: A-25, option 1. After 43 200 s there are no new dispatches; jobs already
+    in progress are finished; incidents still in the queue are counted as "unhandled (end
+    of day)". Trap case: T-25.
 
 ***
 ## OQ-32 — Spatial unit for demand statistics
 
-Date: 2026-12-06
+Date: 2026-12-06; answer recorded 2026-12-08
 
-Who: Claude Code (claude-opus-5-5), A2 recon (dev_notes/prompts/A2/01_recon.md)
+Who: Claude Code (claude-opus-5-5), A2 recon (dev_notes/prompts/A2/01_recon.md); answer: Daniil Sukhovii.
 
 Context: The README's DL example predicts "demand by district". Assignment 2 §2.2 speaks of "recurring but noisy patterns in location". The public files define no districts: nodes have only `id, name, x, y, type` (report R2). The generator's own spatial partition is inside `load_city` in `incident_generator.py`, which the planner must not use (report R1). In report R5, a 3 × 2 grid over the public bounding box (my reporting choice) shows a within-hour concentration of 56 % in one cell.
 
 Question: Which spatial unit (nodes, a grid, regions around stations, or another unit) do the learning component and its statistics use, and how is it derived from public data?
 
-Answer: PENDING — student
+Answer: A-27, option 1. 9 zones, one per station (H1–H3, F1–F3, P1–P3): each node
+    belongs to the station with the shortest travel time, computed from the public graph
+    only, not from the generator's districts (D-22). Used by A-26, A-31, A-33 … A-35.
 
 ***
 ## OQ-33 — Workload and number of generated days
 
-Date: 2026-12-06
+Date: 2026-12-06; answer recorded 2026-12-08
 
-Who: Claude Code (claude-opus-5-5), A2 recon (dev_notes/prompts/A2/01_recon.md)
+Who: Claude Code (claude-opus-5-5), A2 recon (dev_notes/prompts/A2/01_recon.md); answer: Daniil Sukhovii.
 
 Context: Assignment 2 §2.2 and the README give 96 training and 24 validation days as an example ("You may justify a different number"). The README suggests a separate evaluation seed, e.g. `--seed 73 --evaluation 8`. `--demand-scale` defaults to 1.0, "the tested workload"; scale 0.7 gave 298 / 275 / 287 incidents on training days 0–2, compared with 420 / 381 / 401 at 1.0 (report R1).
 
 Question: Which seeds, numbers of training / validation / evaluation days and demand scale are used for training, model selection and the frozen evaluation?
 
-Answer: PENDING — student
+Answer: A-29, option 1. Seed 42: 96 training and 24 validation days; seed 73: 30
+    evaluation days; demand scale 1.0; stress test at scale 1.3. The model is frozen during
+    the evaluation.
 
 ***
 ## OQ-999 — <Short name>

@@ -243,8 +243,10 @@ In/Precondition: the shift ends at 7,200; departure at 7,000; work continues unt
 
 Where/Section: <test after SPEC_A2>
 
-Out/Postcondition: work ends at 8,000 (overtime, 800 seconds in the statistics); from 8,000
-  to 10,800, this responder is not assigned; at 10,800, the responder is at start_location.
+Out/Postcondition: work ends at 8,000; the responder then drives back to its
+  start_location by the A* route and arrives at 8,000 + T (T = travel time);
+  overtime = 800 + T seconds in the statistics; until 10,800 this responder is
+  not assigned; at 10,800 it is at start_location.
   With the strict flag (A-23, option 2), this departure is not permitted.
 
 ***
@@ -276,8 +278,10 @@ In/Precondition: At 43,200, there are two unassigned incidents in the queue; one
 
 Where/Section: <test after SPEC_A2>
 
-Out/Postcondition: both incidents are “unhandled (end of day)”; the job completes
-  at 43,500; after 43,200, there are no new dispatches; the program does not hang.
+Out/Postcondition: both incidents are "unhandled (end of day)"; the job completes
+  at 43,500, then the responder drives back to its start_location; after 43,200
+  there are no new dispatches; the simulation ends when every responder is back
+  or has no route back; the program does not hang.
 
 ***
 ## T-26 — One responder on two teams
