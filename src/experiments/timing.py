@@ -13,7 +13,8 @@ on the uncached reference path (``allocation.reference_evaluation``, D-25 (2)). 
 separate process; a run is stopped after ``--limit`` seconds of wall time and reports the
 simulation time it reached. Per run: wall time, planner calls, wall time per call (p50, p99, max),
 the share of calls that hit the node limit, total CSP nodes, peak resident memory, and a SHA-256
-of the result (assignments, unhandled, nodes, overtime) to compare runs. The report extrapolates
+of the result (assignments, unhandled, nodes, overtime) and of the whole SimulationResult (event
+log included) to compare runs. The report extrapolates
 to the runs of SPEC_A2 §9 and is written to ``--out`` (and ``--out`` with suffix .json).
 """
 from __future__ import annotations
@@ -195,7 +196,8 @@ def run_one(day: int, scale: float, mode: str, limit: float, node_limit: int | N
     if res is not None:
         out.update({"n_released": len(res.released), "n_entries": len(res.assignments),
                     "n_unhandled": len(res.unhandled), "csp_nodes": res.csp_nodes_expanded,
-                    "result_sha256": result_fingerprint(res)})
+                    "result_sha256": result_fingerprint(res),
+                    "full_result_sha256": hashlib.sha256(repr(res).encode("utf-8")).hexdigest()})
     return out
 
 
