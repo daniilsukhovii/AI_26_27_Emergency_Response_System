@@ -13,10 +13,12 @@ from __future__ import annotations
 
 from typing import Mapping, Sequence
 
+from pip._internal.models import candidate
+
 from erp.allocation import team_schedule_cost
 from erp.config import Config
 from erp.greedy import greedy_team_assignment
-from erp.model import AllocationProblem, CostTuple, Team, TeamAllocationResult, TeamPlanner
+from erp.model import AllocationProblem, CostTuple, Team, TeamAllocationResult, TeamPlanner, order_key, natural_key
 
 __all__ = ["select_unassigned_incident", "forward_check_teams", "solve_team_allocation",
            "TeamCSPPlanner", "team_csp_planner"]
@@ -46,7 +48,30 @@ def select_unassigned_incident(p: AllocationProblem, domains: Mapping[str, Seque
         Assigned incidents can still be keys of ``domains``.
     References: SPEC_A2 §5.4; SPEC §0, §5.9; A-21, A-32, T-TC3
     """
-    raise NotImplementedError
+
+    by_id = {}
+    for inc in p.incidents:
+        by_id[inc.id] = inc
+
+    candidates = []
+    for inc_id in domains:
+        if inc_id not in assignment:
+            candidates.append(inc_id)
+
+    if len(candidates) == 0:
+        raise ValueError("There are no unassigned incidents")
+
+    best_id: str = ""
+    best_key = None
+
+    for inc_id in candidates:
+        key = (len(domains[inc_id]), order_key(by_id[inc_id]))
+
+        if best_key is None or key < best_key:
+            best_key = key
+            best_id = inc_id
+
+    return best_id
 
 
 # STUDENT:
@@ -78,7 +103,34 @@ def forward_check_teams(p: AllocationProblem, domains: Mapping[str, Sequence[Tea
         The incumbent is a cost tuple, not an assignment.
     References: SPEC_A2 §5.2, §5.3, §5.4; SPEC §5.9; A-23, A-25, T-TC4
     """
-    raise NotImplementedError
+    reduced = {}
+
+    for y_id, team in assignment.items():
+        reduced[y_id] = (team,)
+
+    for y_id in domains:
+        if y_id in assignment:
+            continue
+
+        kept = []
+        for team in domains[y_id]:
+            trial = dict(assignment)
+            trial[y_id] = team
+            cost = team_schedule_cost(p, trial)
+            if cost is None:
+                continue
+
+            if incumbent is not None and not (cost < incumbent):
+                continue
+
+            kept.append(team)
+
+        if len(kept) == 0:
+            return None
+
+        reduced[y_id] = tuple(kept)
+
+    return reduced
 
 
 # STUDENT:
@@ -118,7 +170,82 @@ def solve_team_allocation(p: AllocationProblem, node_limit: int,
         A pair is a valid value even when a single coverer exists (T-21).
     References: SPEC_A2 §5.1, §5.3, §5.4; SPEC §5.9; A-11, A-21, A-32, D-08, OQ-46
     """
-    raise NotImplementedError
+
+    variables = [inc.id for inc in p.incidents if p.team_domains.get(inc.id)]
+
+    domains0 = {id_: tuple(p.team_domains[id_]) for id_ in variables}
+
+    best_assignment = None
+    best_cost = None
+    nodes: int = 0
+    limit_hit: bool = False
+
+    if incumbent is not None:
+        if set(incumbent.keys()) == set(variables) and all(incumbent[id_] in domains0[id_] for id_ in variables):
+            c = team_schedule_cost(p, incumbent)
+            if c is not None:
+                best_assignment = dict(incumbent)
+                best_cost = c
+
+    if len(variables) == 0:
+        return TeamAllocationResult({}, team_schedule_cost(p, {}), nodes_expanded=0, optimal=True)
+
+    def search(assignment, domains):
+        nonlocal nodes
+        nonlocal limit_hit
+        nonlocal best_cost
+        nonlocal best_assignment
+
+        if nodes >= node_limit:
+            limit_hit = True
+            return
+        nodes += 1
+
+        if len(assignment) == len(variables):
+            cost = team_schedule_cost(p, assignment)
+            if cost is not None and (best_cost is None or cost < best_cost):
+                best_cost = cost
+                best_assignment = dict(assignment)
+            return
+
+        y = select_unassigned_incident(p, domains, assignment)
+
+        candidates = []
+        for team in domains[y]:
+            trial = dict(assignment)
+            trial[y] = team
+            cost = team_schedule_cost(p, trial)
+            if cost is None:
+                continue
+
+            tie = (len(team), tuple(natural_key(r) for r in team))
+            candidates.append((cost, tie, team))
+
+        candidates.sort(key=lambda x: (x[0], x[1]))
+
+        for cost, tie, team in candidates:
+            if best_cost is not None and not (cost < best_cost):
+                break
+
+            new_assignment = dict(assignment)
+            new_assignment[y] = team
+
+            new_domains = forward_check_teams(p, domains, new_assignment, best_cost)
+            if new_domains is None:
+                continue
+
+            search(new_assignment, new_domains)
+
+            if limit_hit:
+                return
+        return
+
+    search({}, domains0)
+
+    if best_assignment is None:
+        return TeamAllocationResult({}, None, nodes_expanded=nodes, optimal=not limit_hit)
+
+    return TeamAllocationResult(best_assignment, best_cost, nodes_expanded=nodes, optimal= not limit_hit)
 
 
 # infra:
@@ -135,8 +262,8 @@ class TeamCSPPlanner:
         self.nodes_expanded = 0
         self.all_optimal = True
         self.calls = 0
-        self.limit_hits = 0            # calls that hit csp_node_limit (optimal = False)
-        self.fallbacks = 0             # calls that used the greedy mapping
+        self.limit_hits = 0  # calls that hit csp_node_limit (optimal = False)
+        self.fallbacks = 0  # calls that used the greedy mapping
         self.messages: list[str] = []
 
     def __call__(self, p: AllocationProblem) -> dict[str, Team]:
