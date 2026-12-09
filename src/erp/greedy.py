@@ -1,9 +1,9 @@
-"""Greedy planners (SPEC §5.10, OQ-8)."""
+"""Greedy planners (SPEC §5.10, OQ-8; team versions SPEC_A2 §5.6, OQ-45)."""
 from __future__ import annotations
 
-from erp.allocation import simulate_schedule
+from erp.allocation import simulate_schedule, simulate_team_schedule
 from erp.config import Config
-from erp.model import EPS, AllocationProblem, Planner, natural_key
+from erp.model import EPS, AllocationProblem, Planner, Team, natural_key
 
 
 def greedy_assignment(p: AllocationProblem) -> dict[str, str]:
@@ -54,3 +54,35 @@ def greedy_planner(cfg: Config) -> Planner:
         return mapping
 
     return plan
+
+
+def greedy_team_assignment(p: AllocationProblem) -> dict[str, Team]:
+    """CSP incumbent for the team kernels: each incident takes its earliest-starting team.
+
+    Contract
+        p: the problem (``p.team_domains``). Returns incident id -> team. Incidents are taken in
+        order_key order; each takes the team T of p.team_domains[i] with the smallest
+        (S_i, len(T), natural ids), where S_i is the service start given the teams already
+        chosen (simulate_team_schedule). Infeasible teams are skipped; an incident with no
+        feasible team is omitted, so the result may be incomplete. Never raises.
+    Invariants
+        T-TS1 -> {I1: (R1, R2)} (S = 250 < 2050). Busy and off-duty responders may be chosen
+        (a planned later departure). With one-skill incidents and duty None it chooses the same
+        responders as greedy_assignment.
+    References: SPEC_A2 §5.6; SPEC §5.10; OQ-08, OQ-45
+    """
+    mapping: dict[str, Team] = {}
+    for inc in p.incidents:                      # already sorted by order_key
+        best: tuple[float, int, tuple, Team] | None = None
+        for team in p.team_domains.get(inc.id, ()):
+            cand = dict(mapping)
+            cand[inc.id] = team
+            sched = simulate_team_schedule(p, cand)
+            if sched is None:
+                continue
+            key = (sched[inc.id].service_start, len(team), tuple(natural_key(m) for m in team), team)
+            if best is None or key < best:
+                best = key
+        if best is not None:
+            mapping[inc.id] = best[3]
+    return mapping
