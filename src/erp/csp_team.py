@@ -13,7 +13,6 @@ from __future__ import annotations
 
 from typing import Mapping, Sequence
 
-from pip._internal.models import candidate
 
 from erp.allocation import team_schedule_cost
 from erp.config import Config
@@ -190,6 +189,10 @@ def solve_team_allocation(p: AllocationProblem, node_limit: int,
     if len(variables) == 0:
         return TeamAllocationResult({}, team_schedule_cost(p, {}), nodes_expanded=0, optimal=True)
 
+    root = forward_check_teams(p, domains0, {}, best_cost)
+    if root is None:
+        return TeamAllocationResult(best_assignment or {}, best_cost, nodes_expanded=nodes, optimal=True)
+
     def search(assignment, domains):
         nonlocal nodes
         nonlocal limit_hit
@@ -240,7 +243,7 @@ def solve_team_allocation(p: AllocationProblem, node_limit: int,
                 return
         return
 
-    search({}, domains0)
+    search({}, root)
 
     if best_assignment is None:
         return TeamAllocationResult({}, None, nodes_expanded=nodes, optimal=not limit_hit)
