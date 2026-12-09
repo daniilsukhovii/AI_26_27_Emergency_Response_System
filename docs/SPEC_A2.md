@@ -1,10 +1,11 @@
 # SPEC_A2: Assignment 2 delta (multiple skills, shifts, incident releases, learned zone forecast)
 
 Status: draft written by Claude Code (claude-opus-5-5) from `dev_notes/prompts/A2/02_spec_a2.md`
-(2026-12-09); the student has not reviewed it yet. Open questions OQ-34 … OQ-46 (§12) are
-**PENDING — student**. Where a rule depends on one of them, this spec gives a **Proposal**. A
-proposal is not a decision: code that depends on it is written only after the student has
-answered, and if the answer differs from the proposal, this spec is updated first.
+(2026-12-09). Open questions OQ-34 … OQ-46 (§12): the student **accepted the proposals** of OQ-34, OQ-35, OQ-37, OQ-38, OQ-39, OQ-41, OQ-42, OQ-43, OQ-45, OQ-46;
+these rules are binding. OQ-36, OQ-40 and OQ-44 are still **PENDING — student**: where a rule
+depends on one of them, this spec gives a **Proposal**. A proposal is not a decision: code that
+depends on it is written only after the student has answered, and if the answer differs from the
+proposal, this spec is updated first.
 
 Sources (nothing else is normative): **[A2 §x]** = `docs/assignments/Assignment2.pdf` (has
 priority); **[A1 §x]** = `docs/assignments/Assignment1.pdf`; **SPEC §x** = `docs/SPEC.md` (frozen
@@ -148,13 +149,16 @@ plan.json ─► validate (independent reconstruction, §7) ─► timeline + ou
 1. **M1:** `shifts.py`, `release.py`, `afterjob.py`, `csp_team.py` (infra and stubs; the student
    writes the kernels), and the changes to `io_load`, `model`, `config`, `allocation`, `greedy`,
    `simulate`, `validate`, `stats`, `output`, `run.py`, plus `experiments/evaluate.py` (modes
-   `on-site`, `return`). Tests §10.1–§10.9 and §10.12–§10.14 pass, and the A1 suite passes
-   unchanged, apart from what OQ-34 / OQ-35 decide about E204 / E501.
+   `on-site`, `return`). M1 tests pass: §10.1–§10.8; §10.9 rows T-21 … T-26; §10.12 L-AST1 …
+   L-AST3, and L-DYN1 / L-DYN2 in `on-site` mode (without their forecaster parts); §10.13 the
+   first item (same generator arguments); §10.14. The A1 suite passes unchanged, apart from the
+   E204 / E501 changes of OQ-34 / OQ-35.
 2. The baseline evaluation (§9.6, steps 1–2) is run and its summaries are copied to
    `results/a2_baseline/`. The student sets the tag `a2-baseline`. No M2 module, no
    `--after-job forecast` and no training code exists at this commit.
 3. **M2:** `zones.py`, `features.py`, `mlp.py`, `forecast.py`, `train_forecast.py`,
-   `forecast_eval.py`, the M2 flags and the validator hook. **M2 does not change M1 behaviour:** the
+   `forecast_eval.py`, the M2 flags and the validator hook. M2 tests: §10.9 rows T-27 … T-29,
+   §10.10, §10.11, L-DYN1 / L-DYN2 in forecast mode, L-DYN3, and the rest of §10.13. **M2 does not change M1 behaviour:** the
    regression test T-BASEFREEZE (§10.13) re-runs the baseline modes and compares them byte for byte
    with `results/a2_baseline/`.
 
@@ -242,9 +246,11 @@ class IncidentSource(Protocol):
 
 class GeneratorSource:                    # the only user of incident_generator (A-30 a)
     def __init__(self, seed: int, split: str, day: int, demand_scale: float = 1.0,
-                 generator_dir: Path = Path("data/a2_package"), day_end: float = 43_200.0) -> None:
-        """Puts generator_dir on sys.path and imports IncidentGenerator inside __init__ (lazy, so
-        importing release.py does not import the generator). Keeps the generator in a private
+                 generator_dir: Path | None = None, day_end: float = 43_200.0) -> None:
+        """generator_dir None = <repository root>/data/a2_package, with the root taken from
+        Path(__file__).resolve().parents[2], so the default does not depend on the working
+        directory (ENG). Puts generator_dir on sys.path and imports IncidentGenerator inside
+        __init__ (lazy, so importing release.py does not import the generator). Keeps the generator in a private
         attribute named _gen; never touches its private state."""
     def release_until(self, t: float) -> list[Incident]:
         """Calls generator.release_until(t), converts rows with io_load.parse_released_row, and
@@ -276,7 +282,7 @@ The simulator receives the source object and calls only `release_until` (and, in
 | Model selection | seed 42, `validation`, 24 days | offline as above; never used to fit weights or preprocessing | as above |
 | Forecast cross-entropy on evaluation days | seed 73 evaluation CSV folders | offline as above, frozen model | as above |
 | A1 regression | `data/Scenarios/Scenario1-3` | `CsvReplaySource` | OQ-36 |
-| `--event-timing incident` (A-24 option 2) | any CSV folder | `CsvReplaySource.next_timestamp_after` | **OQ-39:** `IncidentGenerator` does not expose the next timestamp, and reading `_incidents` is forbidden. **Proposal:** the ablation exists only for CSV replay |
+| `--event-timing incident` (A-24 option 2) | any CSV folder | `CsvReplaySource.next_timestamp_after` | **OQ-39 (accepted):** `IncidentGenerator` does not expose the next timestamp, and reading `_incidents` is forbidden. The ablation exists only for CSV replay |
 
 Days are kept whole: a day is entirely training, validation or evaluation ([P-README]).
 `splits.csv` only chooses folders (A-30 b).
@@ -339,7 +345,7 @@ class AllocationProblem:                      # SPEC §5.8 fields + defaults
 
 @dataclass(frozen=True)
 class TeamTimes:
-    departure: float                          # common departure of the team (OQ-37 proposal), s
+    departure: float                          # common departure of the team (OQ-37 (c)), s
     arrivals: Mapping[str, float]             # per member, s
     service_start: float                      # max(arrivals), s (A-22)
     finish: float                             # service_start + time_required, s
@@ -408,7 +414,7 @@ duty_interval(r, t)     = j with s_j ≤ t < e_j, else None
 earliest_departure(r, x) = x            if is_on_duty(r, x) and x < H
                          = s_j          for the smallest j with s_j > x, if s_j < H
                          = None         otherwise (no duty left today)
-earliest_common_departure(T, x):        # teams depart together (OQ-37 proposal (c))
+earliest_common_departure(T, x):        # teams depart together (OQ-37 (c))
     t = x
     repeat: t' = max_{m ∈ T} earliest_departure(m, t);  if any is None → None;  if t' == t → return t;  t = t'
                                         # terminates: t takes values in {x} ∪ {s_j}, nondecreasing
@@ -591,11 +597,11 @@ for i in assignment, sorted by order_key:                      # global order; e
 * **Service start when members arrive at different times** (A-22 option 1): `S_i = max_m a_m`.
   Earlier members wait on scene and stay occupied; every member is free at `F_i` (then the after-job
   rule applies).
-* **Common departure: OQ-37, PENDING.** A-22 / A-23 do not say when the second member departs.
+* **Common departure: OQ-37, accepted (c).** A-22 / A-23 do not say when the second member departs.
   Options: (a) each member departs when it is free; the team is fixed at the first departure; the
   incident stays a variable whose domain holds only teams with the committed member; (b) as (a), but
   the partner is reserved and cannot be re-planned; (c) the team departs together at
-  `earliest_common_departure`. **Proposal (c)**, used in the formulas above: plan.json never holds an
+  `earliest_common_departure`. **Decision (c)** (accepted proposal), used in the formulas above: plan.json never holds an
   incomplete team, and a free member stays re-plannable until its partner is ready. Cost: an early
   member does not pre-position. Under (a)/(b), `d` is per member (`d_m =
   earliest_departure(m, max(i.timestamp, τ_m))`), and the problem carries partial commitments.
@@ -622,7 +628,7 @@ travel time if an off-duty gap were shorter than a travel time. In the city ever
 the median route is 543 s (R2, R3). Test T-TC8 (§10.4) checks monotonicity on the city.
 
 Whether the cost should also contain overtime, or prefer one-member teams, is not stated in the
-sources (**OQ-46**). **Proposal:** the cost keeps its 4 components; overtime is reported, not
+sources (**OQ-46**, accepted). **Decision:** the cost keeps its 4 components; overtime is reported, not
 optimised (A-23 allows overtime; A-29 lists it as a metric); one-member teams win only on exact ties,
 through the value order (§5.4).
 
@@ -711,7 +717,7 @@ def greedy_team_planner(cfg: Config) -> TeamPlanner:
 ```
 
 How a greedy planner should treat teams is not stated in the sources. **OQ-45** asks the student to
-confirm the two definitions above (the proposal).
+confirm the two definitions above; accepted.
 
 ### 5.7 Commit rule (Extends SPEC §5.11; A-03, A-23 b, OQ-04 a)
 
@@ -720,7 +726,7 @@ with team T = mapping[i], **commit** i if every member of T is on duty and idle 
 EPS`), was not committed earlier at t, and has i as the head of its planned queue (the first
 incident in `order_key` order among those mapped to a team that contains it). Then one
 `Assignment(member, i, route.path, t)` is written per member, and i leaves `pending` (OQ-37
-proposal (c)). Planned departures later than t, of busy or off-duty members, are not commitments;
+(c)). Planned departures later than t, of busy or off-duty members, are not commitments;
 they are re-planned at the next decision time (A-03, A-23 b).
 
 ---
@@ -771,7 +777,7 @@ for training and for the forecast evaluation only.
 Every input is built from released and public data only. Window: `W = cfg.feature_window = 1 800 s`
 (A-35); the feature window is `[max(0, t − W), t)`.
 
-The exact feature vector is not fixed by A-26 / A-35 (**OQ-41**). **Proposal** (d = 32):
+The exact feature vector is not fixed by A-26 / A-35 (**OQ-41**, accepted). **Decision** (d = 32):
 
 | Block | Definition | Dim | Known at | Source of the data |
 |---|---|---|---|---|
@@ -843,7 +849,7 @@ G_W1 = Xᵀ G_Z1                (d × n_h)        G_b1 = Σ_b G_Z1[b, :]  (n_h)
    zero-target samples (counted). Training set: every grid t (A-34 ii; 23 040 grid points before
    skipping, A-33). Validation set: grid t ≥ W only, the same rule as the forecast evaluation
    (A-34). No day, seed or folder identifier is stored in the arrays.
-4. Initialise and train. Not fixed by A-26 (**OQ-42**). **Proposal:** activation tanh; n_h ∈ {16,
+4. Initialise and train. Not fixed by A-26 (**OQ-42**, accepted). **Decision:** activation tanh; n_h ∈ {16,
    32, 64}; η ∈ {0.01, 0.03, 0.1}; batch B = 64; at most 60 epochs; one
    `numpy.random.Generator(PCG64(init_seed))` with `init_seed = 0` for initialisation and the
    per-epoch shuffle of the training samples; `W ~ N(0, 1/fan_in)`, `b = 0`; no regularisation.
@@ -885,8 +891,8 @@ s*(r, F)    = argmin_{σ ∈ S(type(r))} score(σ);  scores within 1e-6 s count 
 both choices equal (ENG). `m_r(h)` is computed from the saved per-hour combination counts and
 `cap(r)` (T-27). `--forecast-skill-weight none` uses option 2 a always (ablation of A-31 b).
 
-**Planning model of a future forecast move (OQ-38, PENDING).** At planning time `now`, the station
-of a move that starts at a future service end is unknown. **Proposal:** `p.move_target[r] =
+**Planning model of a future forecast move (OQ-38, accepted).** At planning time `now`, the station
+of a move that starts at a future service end is unknown. **Decision:** `p.move_target[r] =
 s*(r, now)` with the forecast at `now`, a cheap constant per responder and event. A move already in
 progress appears in the snapshot with its real destination and arrival time.
 
@@ -975,7 +981,7 @@ CE(y, q)  = −Σ_z y_z ln q_z   [nats], with 0 · ln 0 := 0;   mean over the ev
 If some `m_z(h) = 0`, the training script stops with an error, because the cross-entropy against
 the hourly mean would be infinite; this is not expected with 96 training days (ENG). How to define
 "persistence" without zero probabilities is not fixed (A-29 names it; A-35 used a
-"smoothed-persistence proxy"; **OQ-43**). **Proposal:** the formula above, with κ chosen on the
+"smoothed-persistence proxy"; **OQ-43**, accepted). **Decision:** the formula above, with κ chosen on the
 validation days from {0.5, 1, 2, 5, 10}.
 
 ---
@@ -1008,10 +1014,10 @@ the router or the source (§1.4); shortest paths come from its own `dijkstra_all
 
 | Code | Check | Source |
 |---|---|---|
-| E204 | **(OQ-34, PENDING)** Proposal: kept, but narrowed to "the same (`responder_id`, `incident_id`) pair appears twice". The A1 test `test_E204_duplicate_incident` (a copied entry) still holds | OQ-25, A-22 i |
-| E205 | (OQ-34) an incident has more than 2 entries | A-21 (teams ≤ 2) |
-| E206 | (OQ-34) a 2-entry team does not cover: `req ⊄ cap(r1) ∪ cap(r2)` | A-21, [A2 §2.2] "all skills on scene" |
-| E207 | (OQ-34) a 2-entry team is not minimal: one member covers `req` alone | A-21 |
+| E204 | **(OQ-34, accepted)** Kept, but narrowed to "the same (`responder_id`, `incident_id`) pair appears twice". The A1 test `test_E204_duplicate_incident` (a copied entry) still holds | OQ-25, A-22 i |
+| E205 | (OQ-34, accepted) an incident has more than 2 entries | A-21 (teams ≤ 2) |
+| E206 | (OQ-34, accepted) a 2-entry team does not cover: `req ⊄ cap(r1) ∪ cap(r2)` | A-21, [A2 §2.2] "all skills on scene" |
+| E207 | (OQ-34, accepted) a 2-entry team is not minimal: one member covers `req` alone | A-21 |
 | E401 | **(changed meaning)** a 1-entry incident whose responder lacks one of `req(i)` | [A2 §3], A-21 |
 | E402 | unchanged, applied to every entry: `time < timestamp`, exact. This is the release / future-knowledge guard visible in `plan.json` (a departure can only follow a release at or after the timestamp) | SPEC §7.1, A-03 |
 | E301 | **(changed rule)** `path[0]` ≠ the position of §7.1 (2) | A-23 a, A-36 |
@@ -1019,8 +1025,8 @@ the router or the source (§1.4); shortest paths come from its own `dijkstra_all
 | E405 | departure while off duty: `time` is in no interval of `D(r)` | A-23 c, T-22 |
 | E406 | only with `--duty-rule strict`: service finish F > end of the duty interval of the departure + EPS | A-23 option 2, T-23 |
 | E407 | `time ≥ H` (no dispatch after the end of the day) | A-25, T-25 |
-| E408 | (OQ-37 proposal (c)) the entries of one team have different `time` values | OQ-37 |
-| E501 | **(OQ-35, PENDING)** A-25 makes "absent although reachable" legal at the end of the day. **Proposal:** A1 profile: unchanged (with OQ-36 c). A2 profile: never raised; an absent incident gets W501, W502 or W503 instead | A-25, OQ-06 |
+| E408 | (OQ-37 (c), accepted) the entries of one team have different `time` values | OQ-37 |
+| E501 | **(OQ-35, accepted)** A-25 makes "absent although reachable" legal at the end of the day. A1 profile: unchanged (with OQ-36 c). A2 profile: never raised; an absent incident gets W501, W502 or W503 instead | A-25, OQ-06 |
 
 ### 7.3 Warnings (Extends SPEC §7.2)
 
@@ -1095,7 +1101,9 @@ python src/run.py (--scenario DIR | --generator --seed N --split training|valida
                     --csp-node-limit, --no-validate, --no-bayes, --no-hmm)
 ```
 
-`--event-timing incident` is accepted only with `--scenario` (OQ-39). `--after-job forecast` needs
+`--event-timing incident` is accepted only with `--scenario` (OQ-39). Paths given on the command
+line are resolved against the working directory; the defaults of `--city`, `--generator-dir` and
+`--model` are resolved against the repository root (ENG). `--after-job forecast` needs
 `--model`. The default `--out` for `--generator` is
 `outputs/generated_<split>_<day>_x<scale>/` (harness only; the A1 default for `--scenario` is
 unchanged). Exit codes unchanged: 0, 1 (validation errors), 2 (input error).
@@ -1236,7 +1244,9 @@ F / T / T / F; `earliest_departure` from 100 → 3600, from 5000 → 5000, from 
 
 Explicit travel matrix (no graph, like T-C fixtures). Nodes A, B, C, D, X, Y. Responders: R1 at A
 `{Med}`, R2 at B `{Rescue}`, R3 at C `{Med, Rescue}` busy until 2000, R4 at D `{Security}`. Travel:
-A→X 100, B→X 250, C→X 50, X→Y 300, D→Y 50, A→Y 350, D→X 400, X→A 100, X→B 250, travel(u, u) = 0; all on duty unless stated;
+A→X 100, B→X 250, C→X 50, X→Y 300, D→Y 50, A→Y 350, D→X 400, X→A 100, X→B 250, travel(u, u) = 0;
+every pair not listed has travel time ∞ (no route; e.g. C→Y, so `(R3, R4)` is not in the domain of
+I2 in T-TS3 / T-TC11); all on duty unless stated;
 now = 0; on-site unless stated.
 
 | Id | Case | Expected |
@@ -1297,7 +1307,7 @@ give zero errors.
 Hand outcomes: 4 incidents (2 one-skill handled, responses 100 and 200; 1 two-skill handled with S −
 ts = 250; 1 two-skill unhandled "end of day"): handled 3; avg 183.3 s; 1-skill avg 150.0 s;
 2-skill avg 250.0 s (1); % met over 4; team column `R1+R2`; overtime sums of the §3.5 fixture
-(T-23: 1050 s).
+(T-23: 1040 s).
 
 ### 10.9 Trap cases T-21 … T-29 (`tests/test_traps_a2.py`)
 
@@ -1305,7 +1315,7 @@ ts = 250; 1 two-skill unhandled "end of day"): handled 3; avg 183.3 s; 1-skill a
 |---|---|---|
 | T-21 | pipeline version of T-TS1: R3 and a second `{Med, Rescue}` responder busy until 2000 (`Busy`, `time_until_available = 2000`); roads with `distance / speed` = the T-TS1 travel times | plan has 2 entries for I1 (R1, R2), both `time = 0`; service start 250; response 250; met; R1 and R2 busy until 850 (no other entry of R1 or R2 with time < 850) |
 | T-22 | R1 `Available`, `time_until_available = 0`, `D = ((3600, 7200),)`; I1 at t = 100 that only R1 covers; travel 200 | departure exactly 3600 (a shift-start decision time), `path[0]` = start; arrival 3800; mutation time 3500 → E405 (not E403) |
-| T-23 | `D = ((0, 7200), (10800, 14400))`; I1 ts 7000, travel A→X 200, tr 800, back X→A 250 | departure 7000, finish 8000, drive back arrives 8250, overtime = 800 + 250 = 1050 s (W404, statistics); no departure of R1 in (8000, 10800); its next departure is ≥ 10800 with `path[0]` = A. `--duty-rule strict`: no departure at 7000 (it moves to 10800); a plan with time 7000 → E406 |
+| T-23 | `D = ((0, 7200), (10800, 14400))`; I1 ts 6990 (a tick: 466 × 15), travel A→X 200, tr 800, back X→A 250 | departure 6990, arrival 7190, finish 7990, drive back arrives 8240, overtime = 790 + 250 = 1040 s (W404, statistics); no departure of R1 in (7990, 10800); its next departure is ≥ 10800 with `path[0]` = A. `--duty-rule strict`: no departure at 6990 (it moves to 10800); a plan with time 6990 → E406 |
 | T-24 | Δ = 15; one free responder; I1 ts 107; no other decision time in (107, 120) | first planner call that contains I1 at t = 120; plan `time = 120`; with `--event-timing incident` (CSV) `time = 107` |
 | T-25 | all-day duty `[0, 43200)`; R1 dispatched at 42 600 to a job that ends at 43 500; I2, I3 at ts 43 000 / 43 100, coverable only by R1 | I2, I3 "unhandled (end of day)" (W503); no entry with time ≥ 43 200; R1 drives back after 43 500 (overtime = t_back − 43 200); the simulation ends; no hang (timeout guard 10 s) |
 | T-26 | T-TS3 as a pipeline | R1 serves I1, then I2; no two entries of R1 overlap; I2 departure for R1 ≥ 850; mutation 800 → E404 |
@@ -1432,23 +1442,23 @@ unchanged (apart from OQ-34 / OQ-35).
 
 ---
 
-## 12. Open questions (mirrored in `dev_notes/OPENQ.md`, Answer: PENDING — student)
+## 12. Open questions (mirrored in `dev_notes/OPENQ.md`)
 
-| ID | Question | Proposal (not decided) | Sections |
-|---|---|---|---|
-| OQ-34 | Which validator codes replace E204 for teams (open part of OQ-25)? | E204 narrowed to an exact duplicate pair; E205 > 2 entries; E206 union does not cover; E207 not minimal | §7.2 |
-| OQ-35 | What happens to E501 when A-25 leaves reachable incidents unhandled at the end of the day? | A2 profile: no E501; W501 / W502 / W503 instead; A1 profile unchanged | §7.2, §7.3 |
-| OQ-36 | A-32 asks for byte-identical A1 results, but the A-24 tick, the A2 output lines and the A-36 drive at H change them. Which A2 rules are switched off in the A1 profile? | A1 event timing (CSV), no A2 block / unchanged `describe()`, E501 / W502 positions before the A-36 drive | §0.2, §10.14 |
-| OQ-37 | When does each member of a team depart, and when is the team committed? | (c) common departure, commit when all members are on duty and idle | §5.2, §5.7, E408 |
-| OQ-38 | Which destination does the planner assume for a forecast move that has not started yet? | `s*(r, now)` with the forecast at planning time | §5.2, §6.7 |
-| OQ-39 | How is the A-24 option 2 ablation run, given that the generator does not expose the next timestamp? | CSV replay only (`next_timestamp_after`, a clock oracle) | §2.4, §2.5, §9.5 |
-| OQ-40 | Duty edge cases: (a) a job still running at the next shift start; (b) does "work completed" under the strict flag include the A-36 drive; (c) touching intervals | (a) not interrupted, after-job rule of the mode; (b) service finish only; (c) merged with a warning | §3.2, §3.3, I017 |
-| OQ-41 | Which features does the MLP use? | 32 inputs: recent zone shares, recent volume, hourly mean, clock hour, half-hour flag | §6.4 |
-| OQ-42 | Architecture and training settings (activation, n_h, η, batch, epochs, init, seed, selection)? | tanh; grid n_h × η on the validation days; B = 64; ≤ 60 epochs, early stopping; N(0, 1/fan_in); init_seed 0 | §6.5, §6.6 |
-| OQ-43 | How is the persistence forecast defined so that its CE is finite? | `(c + κ m(h)) / (N + κ)`, κ chosen on the validation days | §6.10 |
-| OQ-44 | Which extra ablations, and which statistical comparison? | paired per-day differences with a 95 % t-interval and win counts; ablations 5–7 of §9.5 | §9.4, §9.5 |
-| OQ-45 | How is the greedy planner adapted to teams? | §5.6: incumbent = earliest service start over all teams; comparison = all members free now, no reservations | §5.6 |
-| OQ-46 | Does the cost contain anything beyond A1's 4 components (overtime, team size)? | no: arrival := service start; overtime reported only; single responders win exact ties | §5.3 |
+| ID | Question | Proposal | Status | Sections |
+|---|---|---|---|---|
+| OQ-34 | Which validator codes replace E204 for teams (open part of OQ-25)? | E204 narrowed to an exact duplicate pair; E205 > 2 entries; E206 union does not cover; E207 not minimal | accepted | §7.2 |
+| OQ-35 | What happens to E501 when A-25 leaves reachable incidents unhandled at the end of the day? | A2 profile: no E501; W501 / W502 / W503 instead; A1 profile unchanged | accepted | §7.2, §7.3 |
+| OQ-36 | A-32 asks for byte-identical A1 results, but the A-24 tick, the A2 output lines and the A-36 drive at H change them. Which A2 rules are switched off in the A1 profile? | A1 event timing (CSV), no A2 block / unchanged `describe()`, E501 / W502 positions before the A-36 drive | PENDING — student | §0.2, §10.14 |
+| OQ-37 | When does each member of a team depart, and when is the team committed? | (c) common departure, commit when all members are on duty and idle | accepted | §5.2, §5.7, E408 |
+| OQ-38 | Which destination does the planner assume for a forecast move that has not started yet? | `s*(r, now)` with the forecast at planning time | accepted | §5.2, §6.7 |
+| OQ-39 | How is the A-24 option 2 ablation run, given that the generator does not expose the next timestamp? | CSV replay only (`next_timestamp_after`, a clock oracle) | accepted | §2.4, §2.5, §9.5 |
+| OQ-40 | Duty edge cases: (a) a job still running at the next shift start; (b) does "work completed" under the strict flag include the A-36 drive; (c) touching intervals | (a) not interrupted, after-job rule of the mode; (b) service finish only; (c) merged with a warning | PENDING — student | §3.2, §3.3, I017 |
+| OQ-41 | Which features does the MLP use? | 32 inputs: recent zone shares, recent volume, hourly mean, clock hour, half-hour flag | accepted | §6.4 |
+| OQ-42 | Architecture and training settings (activation, n_h, η, batch, epochs, init, seed, selection)? | tanh; grid n_h × η on the validation days; B = 64; ≤ 60 epochs, early stopping; N(0, 1/fan_in); init_seed 0 | accepted | §6.5, §6.6 |
+| OQ-43 | How is the persistence forecast defined so that its CE is finite? | `(c + κ m(h)) / (N + κ)`, κ chosen on the validation days | accepted | §6.10 |
+| OQ-44 | Which extra ablations, and which statistical comparison? | paired per-day differences with a 95 % t-interval and win counts; ablations 5–7 of §9.5 | PENDING — student | §9.4, §9.5 |
+| OQ-45 | How is the greedy planner adapted to teams? | §5.6: incumbent = earliest service start over all teams; comparison = all members free now, no reservations | accepted | §5.6 |
+| OQ-46 | Does the cost contain anything beyond A1's 4 components (overtime, team size)? | no: arrival := service start; overtime reported only; single responders win exact ties | accepted | §5.3 |
 
 ---
 

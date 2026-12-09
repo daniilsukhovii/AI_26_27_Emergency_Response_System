@@ -37,7 +37,7 @@ Context: — (not recorded in A1)
 
 In/Precondition: An incident whose required capability no responder has
 
-Where/Section: `tests/test_traps.py::test_T1_no_capable_responder_pipeline`, `tests/test_traps.py::test_T1_no_capable_responder_injected`; `docs/SPEC.md` §8.7, row T1
+Where/Section: `tests/test_traps.py::test_T1_no_capable_responder_pipeline`, `tests/test_traps.py::test_T1_no_capable_responder_injected`; `../docs/SPEC.md` §8.7, row T1
 
 Out/Postcondition: "unhandled"; the program does not crash.
 
@@ -54,7 +54,7 @@ Context: — (not recorded in A1)
 
 In/Precondition: An incident location that no capable responder can reach (every route contains a removed road)
 
-Where/Section: `tests/test_traps.py::test_T2_unreachable_pipeline`, `tests/test_traps.py::test_T2_unreachable_injected`; `docs/SPEC.md` §8.7, row T2
+Where/Section: `tests/test_traps.py::test_T2_unreachable_pipeline`, `tests/test_traps.py::test_T2_unreachable_injected`; `../docs/SPEC.md` §8.7, row T2
 
 Out/Postcondition: "unhandled" and reported; no infinite loop.
 
@@ -71,7 +71,7 @@ Context: — (not recorded in A1)
 
 In/Precondition: Two Critical incidents with the same deadline and only one capable responder
 
-Where/Section: `tests/test_traps.py::test_T3_sequential_same_deadline_injected`, `tests/test_traps.py::test_T3_sequential_same_deadline_pipeline`; `docs/SPEC.md` §8.7, row T3
+Where/Section: `tests/test_traps.py::test_T3_sequential_same_deadline_injected`, `tests/test_traps.py::test_T3_sequential_same_deadline_pipeline`; `../docs/SPEC.md` §8.7, row T3
 
 Out/Postcondition: both handled sequentially by that responder, no overlapping jobs, deterministic order (tie-break by incident id); the second counts as missed if it arrives after its deadline.
 
@@ -88,7 +88,7 @@ Context: — (not recorded in A1)
 
 In/Precondition: Busy responder (S1 R4: free after 10 s at N3)
 
-Where/Section: `tests/test_traps.py::test_T4_busy_responder_s1`; `docs/SPEC.md` §8.7, row T4
+Where/Section: `tests/test_traps.py::test_T4_busy_responder_s1`; `../docs/SPEC.md` §8.7, row T4
 
 Out/Postcondition: if assigned, `time >= 10` and its path starts at N3.
 
@@ -105,7 +105,7 @@ Context: — (not recorded in A1)
 
 In/Precondition: Deadline that cannot be met even if all roads are Open
 
-Where/Section: `tests/test_traps.py::test_T5_impossible_deadline_injected`, `tests/test_traps.py::test_T5_impossible_deadline_pipeline`; `docs/SPEC.md` §8.7, row T5
+Where/Section: `tests/test_traps.py::test_T5_impossible_deadline_injected`, `tests/test_traps.py::test_T5_impossible_deadline_pipeline`; `../docs/SPEC.md` §8.7, row T5
 
 Out/Postcondition: assigned late, counted as handled with a missed deadline (decision 4).
 
@@ -122,7 +122,7 @@ Context: — (not recorded in A1)
 
 In/Precondition: A road with different reports in each direction
 
-Where/Section: `tests/test_traps.py::test_T6_direction_dependent_reports`; `docs/SPEC.md` §8.7, row T6
+Where/Section: `tests/test_traps.py::test_T6_direction_dependent_reports`; `../docs/SPEC.md` §8.7, row T6
 
 Out/Postcondition: S1 N1→N2: P(Blocked) = 0.527 → removed; N2→N1: P(Congested) = 0.993 → kept, ×1.5 expected
 
@@ -139,7 +139,7 @@ Context: — (not recorded in A1)
 
 In/Precondition: Empty lines in CSV files
 
-Where/Section: `tests/test_traps.py::test_T7_blank_lines_in_given_files`, `tests/test_traps.py::test_T7_trailing_and_whitespace_lines`; `docs/SPEC.md` §8.7, row T7
+Where/Section: `tests/test_traps.py::test_T7_blank_lines_in_given_files`, `tests/test_traps.py::test_T7_trailing_and_whitespace_lines`; `../docs/SPEC.md` §8.7, row T7
 
 Out/Postcondition: ignored.
 
@@ -156,7 +156,7 @@ Context: — (not recorded in A1)
 
 In/Precondition: Fractional seconds
 
-Where/Section: `tests/test_traps.py::test_T8_fractional_seconds_injected`, `tests/test_traps.py::test_T8_fractional_seconds_pipeline`; `docs/SPEC.md` §8.7, row T8
+Where/Section: `tests/test_traps.py::test_T8_fractional_seconds_injected`, `tests/test_traps.py::test_T8_fractional_seconds_pipeline`; `../docs/SPEC.md` §8.7, row T8
 
 Out/Postcondition: kept as floats, not truncated to int.
 
@@ -173,7 +173,7 @@ Context: — (not recorded in A1)
 
 In/Precondition: An incident appears while a responder is driving
 
-Where/Section: `tests/test_traps.py::test_T9_no_interruption_injected`, `tests/test_traps.py::test_T9_no_interruption_pipeline`; `docs/SPEC.md` §8.7, row T9
+Where/Section: `tests/test_traps.py::test_T9_no_interruption_injected`, `tests/test_traps.py::test_T9_no_interruption_pipeline`; `../docs/SPEC.md` §8.7, row T9
 
 Out/Postcondition: its current job is not interrupted; the new incident goes to another responder or waits until this one is free.
 
@@ -190,7 +190,7 @@ Context: — (not recorded in A1)
 
 In/Precondition: All outgoing roads of a node are removed
 
-Where/Section: `tests/test_traps.py::test_T10_isolated_start_injected`, `tests/test_traps.py::test_T10_isolated_start_pipeline`; `docs/SPEC.md` §8.7, row T10
+Where/Section: `tests/test_traps.py::test_T10_isolated_start_injected`, `tests/test_traps.py::test_T10_isolated_start_pipeline`; `../docs/SPEC.md` §8.7, row T10
 
 Out/Postcondition: a responder at that node cannot be dispatched; incidents it could serve go to other responders or become "unhandled"; no crash.
 
@@ -232,20 +232,20 @@ Out/Postcondition: departure no earlier than 3600; the validator marks any depar
 ***
 ## T-23 — Work that extends beyond the end of the shift
 
-Date: 2026-12-07
+Date: 2026-12-09
 
 Who: Daniil Sukhovii
 
 Context: A-23, variants 1 and a.
 
-In/Precondition: the shift ends at 7,200; departure at 7,000; work continues until 8,000;
-  the next shift begins at 10,800.
+In/Precondition: the shift ends at 7,200; incident at 6,990 (a tick of A-24); departure
+  at 6,990; work continues until 7,990; the next shift begins at 10,800.
 
 Where/Section: <test after SPEC_A2>
 
-Out/Postcondition: work ends at 8,000; the responder then drives back to its
-  start_location by the A* route and arrives at 8,000 + T (T = travel time);
-  overtime = 800 + T seconds in the statistics; until 10,800 this responder is
+Out/Postcondition: work ends at 7,990; the responder then drives back to its
+  start_location by the A* route and arrives at 7,990 + T (T = travel time);
+  overtime = 790 + T seconds in the statistics; until 10,800 this responder is
   not assigned; at 10,800 it is at start_location.
   With the strict flag (A-23, option 2), this departure is not permitted.
 
