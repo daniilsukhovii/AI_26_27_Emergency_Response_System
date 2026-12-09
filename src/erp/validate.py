@@ -24,7 +24,8 @@ from typing import Mapping, Sequence
 
 from erp.config import Config
 from erp.model import (
-    EPS, Assignment, Incident, Issue, NodeId, Responder, Scenario, TimelineEntry, natural_key,
+    EPS, Assignment, Incident, IncidentOutcome, Issue, NodeId, Responder, Scenario, TimelineEntry,
+    natural_key,
 )
 from erp.roadnet import RoadNetwork
 
@@ -355,3 +356,44 @@ def load_plan_json(path: Path) -> object:
         return PlanLoadError(str(path), f"not valid JSON ({exc})")
     except RecursionError:
         return PlanLoadError(str(path), "not valid JSON (nesting too deep)")
+
+
+# ------------------------------------------------------------------ A2 entry points (SPEC_A2 §7)
+# Written in a separate session that does not see the planner code (independent check, as in A1).
+
+def reconstruct_timeline_a2(s: Scenario, net: RoadNetwork, cfg: Config, plan: Sequence[Assignment]
+                            ) -> tuple[dict[str, list[TimelineEntry]], dict[str, IncidentOutcome],
+                                       dict[tuple[str, int], float], list[Issue]]:
+    """Rebuild every responder timeline, the team outcomes and the overtime of an A2 plan.
+
+    Contract
+        s: the scenario (its incidents: the CSV day, or the incidents released during the run;
+        ``s.shifts`` the roster); net: the network of the run; cfg: after_job, duty_rule,
+        day_end; plan: the entries of plan.json. Returns (timeline per responder, outcomes per
+        incident with a complete team, overtime per (responder, shift index), issues).
+        Not implemented in M1: raises NotImplementedError("validator: separate session").
+    Invariants
+        Rules of SPEC_A2 §7.1: entries grouped by incident; S = max arrival, F = S + time
+        required (A-22); per responder in order of time; position rule of §3.2; after-job moves
+        as SPEC §7; end-of-shift drives (A-36) for the overtime of §3.5.
+    References: SPEC_A2 §7.1, §7.2, §7.3; A-21 … A-25, A-36, OQ-34, OQ-35
+    """
+    raise NotImplementedError("validator: separate session")
+
+
+def validate_plan_a2(s: Scenario, net: RoadNetwork, cfg: Config, raw_plan: object
+                     ) -> tuple[list[Assignment], dict[str, list[TimelineEntry]],
+                                dict[str, IncidentOutcome], dict[tuple[str, int], float], list[Issue]]:
+    """Validate a parsed A2 plan.json: (accepted, timeline, outcomes, overtime, issues).
+
+    Contract
+        s, net, cfg as reconstruct_timeline_a2; raw_plan: parsed plan.json or a PlanLoadError.
+        Returns (accepted assignments, timeline, outcomes: dict[str, IncidentOutcome],
+        overtime, issues). Not implemented in M1: raises
+        NotImplementedError("validator: separate session").
+    Invariants
+        The A1 functions keep their signatures and A1-profile results; run.py uses this entry
+        point only in the A2 profile. Error and warning codes of SPEC_A2 §7.2 / §7.3.
+    References: SPEC_A2 §7.1 item 5, §7.2, §7.3, §10.7; OQ-34, OQ-35
+    """
+    raise NotImplementedError("validator: separate session")
