@@ -74,6 +74,10 @@ python src/experiments/evaluate.py --seed 73 --split evaluation --days 30 --dema
 # CSV replay of the same days (A-24 option 2 ablation only here, OQ-39)
 python src/experiments/evaluate.py --source csv --days-dir data/generated/s73_eval_x1.0 \
     --after-job on-site --event-timing incident --out outputs/a2_eval/abl_timing
+# --jobs N runs the days in N separate processes (D-25 (1)); per_day.csv and summary.md do not
+# depend on N. Each process needs a few hundred MB of RAM, so choose N by memory, not only by cores.
+python src/experiments/evaluate.py --seed 73 --split evaluation --days 30 --demand-scale 1.0 \
+    --after-job on-site return --jobs 6 --out outputs/a2_eval/baseline_x1.0
 
 # A1 regression: both kernel modes must equal results/ byte for byte
 for s in 1 2 3; do python src/run.py --scenario data/Scenarios/Scenario$s; done
@@ -92,6 +96,7 @@ python src/experiments/timing.py
 | `--duty-rule` | `overtime`, `strict` | A-23 option 1 / 2 (strict: work and drive back inside the shift) |
 | `--event-timing` | `tick`, `incident` | A-24: ticks of `--tick` s, or every incident timestamp (CSV replay only) |
 | `--tick` | `15` | tick length Δ in s |
+| `--jobs` (evaluate.py) | `1` | days in N parallel processes (D-25 (1)); output independent of N |
 
 ## Results
 

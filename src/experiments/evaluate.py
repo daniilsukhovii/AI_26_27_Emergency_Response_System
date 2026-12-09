@@ -21,9 +21,11 @@ import io
 import math
 import shlex
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
+from multiprocessing import get_context
 from pathlib import Path
-from typing import Mapping, Sequence
+from typing import Any, Callable, Iterator, Mapping, Sequence
 
 REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / "src"
@@ -284,6 +286,46 @@ def summary_markdown(rows: Sequence[Mapping[str, object]], systems: Sequence[str
     return "\n".join(lines) + "\n"
 
 
+# ------------------------------------------------------------------ parallel days (D-25 (1))
+
+def run_parallel(fn: Callable[[Any], Any], tasks: Sequence[Any], jobs: int) -> Iterator[Any]:
+    """Results of fn(task) for every task, in task order, computed in up to ``jobs`` processes.
+
+    Contract
+        fn: a module-level (picklable) function; tasks: picklable arguments; jobs >= 1.
+        Yields fn(tasks[0]), fn(tasks[1]), … in this order. jobs = 1 runs fn in this process,
+        one task after another; jobs > 1 runs every task in a new "spawn" process
+        (max_tasks_per_child = 1). Raises ValueError for jobs < 1; an exception of fn is
+        raised when its result is reached.
+    Invariants
+        Workers share no state: each task gets a fresh interpreter, and its only output is its
+        return value (and the files it writes). The yielded sequence, and so every file built
+        from it, does not depend on ``jobs``.
+    Hints
+        A process per task keeps the memory of one day from carrying over to the next.
+    References: SPEC_A2 §0.3, §9.6; D-25
+    """
+    if jobs < 1:
+        raise ValueError("jobs must be >= 1")
+    if jobs == 1 or len(tasks) <= 1:
+        for t in tasks:
+            yield fn(t)
+        return
+    with ProcessPoolExecutor(max_workers=min(jobs, len(tasks)), mp_context=get_context("spawn"),
+                             max_tasks_per_child=1) as pool:
+        yield from pool.map(fn, tasks)
+
+
+def _day_task(task: tuple) -> dict[str, object]:
+    """One (system, day) run: the flattened metrics row (runs in a worker process)."""
+    sname, k, cfg, folder, seed, split, scale, out = task
+    if folder is not None:
+        res: RunResult = run_scenario(folder, out, cfg)
+    else:
+        res = run_generator(seed, split, k, scale, out, cfg)
+    return {"system": sname, "day": k, **flatten_metrics(_metrics_of(res))}
+
+
 # ------------------------------------------------------------------ main
 
 def build_parser() -> argparse.ArgumentParser:
@@ -294,7 +336,8 @@ def build_parser() -> argparse.ArgumentParser:
     Invariants
         --source generator (default): --seed, --split, --days, --demand-scale; --source csv:
         --days-dir (+ --split, --days to choose folders). --after-job takes one or more M1 modes.
-    References: SPEC_A2 §9.6, §8.4
+        --jobs N (default 1) runs the days in N processes (D-25 (1)).
+    References: SPEC_A2 §9.6, §8.4; D-25
     """
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--source", choices=("generator", "csv"), default="generator")
@@ -311,6 +354,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--tick", type=float, default=15.0)
     ap.add_argument("--csp-node-limit", type=int, default=200_000)
     ap.add_argument("--no-validate", action="store_true")
+    ap.add_argument("--jobs", type=int, default=1,
+                    help="days run in this many parallel processes (D-25 (1)); output unchanged")
     ap.add_argument("--out", type=Path, required=True)
     return ap
 
@@ -324,7 +369,9 @@ def main(argv: list[str] | None = None) -> int:
     Invariants
         One generator per simulated day; the same days, workload, shifts and rules for every
         system ([P-README]). --source csv and --source generator give the same per_day.csv.
-    References: SPEC_A2 §9.1, §9.2, §9.4, §9.6; A-28, A-29, OQ-39
+        per_day.csv, summary.md and the run folders are the same for every --jobs value
+        (rows in system, day order; D-25 (1)).
+    References: SPEC_A2 §9.1, §9.2, §9.4, §9.6; A-28, A-29, OQ-39, D-25
     """
     ap = build_parser()
     ns = ap.parse_args(argv)
@@ -334,6 +381,8 @@ def main(argv: list[str] | None = None) -> int:
         ap.error("--source csv needs --days-dir")
     if ns.event_timing == "incident" and ns.source != "csv":
         ap.error("--event-timing incident is accepted only with --source csv (OQ-39)")
+    if ns.jobs < 1:
+        ap.error("--jobs must be >= 1")
     try:
         base_cfg = Config(planner=ns.planner, kernels="a1" if ns.a1_kernels else "team",
                           duty_rule=ns.duty_rule, event_timing=ns.event_timing, tick=ns.tick,
@@ -347,27 +396,37 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     n_days = len(folders) if folders is not None else ns.days
     systems = [SYSTEM_NAMES[m] for m in ns.after_job]
+    tasks = [(sname, k, replace(base_cfg, after_job=mode), folders[k] if folders is not None else None,
+              ns.seed, ns.split, ns.demand_scale, ns.out / "runs" / sname / f"day{k}")
+             for mode, sname in zip(ns.after_job, systems) for k in range(n_days)]
     rows: list[dict[str, object]] = []
-    for mode, sname in zip(ns.after_job, systems):
-        cfg = replace(base_cfg, after_job=mode)
-        for k in range(n_days):
-            out = ns.out / "runs" / sname / f"day{k}"
-            if folders is not None:
-                res: RunResult = run_scenario(folders[k], out, cfg)
-            else:
-                res = run_generator(ns.seed, ns.split, k, ns.demand_scale, out, cfg)
-            metrics = flatten_metrics(_metrics_of(res))
-            rows.append({"system": sname, "day": k, **metrics})
-            print(f"{sname} day {k}: handled {metrics['n_handled']}/{metrics['n_total']}", file=sys.stderr)
+    for row in run_parallel(_day_task, tasks, ns.jobs):           # task order for every --jobs
+        rows.append(row)
+        print(f"{row['system']} day {row['day']}: handled {row['n_handled']}/{row['n_total']}", file=sys.stderr)
     ns.out.mkdir(parents=True, exist_ok=True)
     (ns.out / "per_day.csv").write_text(per_day_csv(rows), encoding="utf-8")
     src_txt = (f"CSV replay of {ns.days_dir}, split {ns.split}" if folders is not None else
                f"generator seed {ns.seed}, split {ns.split}, days 0-{n_days - 1}, demand scale {ns.demand_scale}")
     header = [f"Source: {src_txt}", f"Configuration: {base_cfg.describe()}; {base_cfg.describe_a2()}",
-              "Command: python src/experiments/evaluate.py " + " ".join(shlex.quote(a) for a in (argv or sys.argv[1:]))]
+              "Command: python src/experiments/evaluate.py "
+              + " ".join(shlex.quote(a) for a in _without_jobs(argv or sys.argv[1:]))]
     (ns.out / "summary.md").write_text(summary_markdown(rows, systems, header), encoding="utf-8")
     print(f"wrote {ns.out / 'per_day.csv'} and {ns.out / 'summary.md'}")
     return 0
+
+
+def _without_jobs(argv: Sequence[str]) -> list[str]:
+    """The command line without --jobs (summary.md must not depend on the number of jobs)."""
+    out: list[str] = []
+    skip = False
+    for a in argv:
+        if skip:
+            skip = False
+        elif a == "--jobs":
+            skip = True
+        elif not a.startswith("--jobs="):
+            out.append(a)
+    return out
 
 
 def _metrics_of(res: RunResult) -> dict:
