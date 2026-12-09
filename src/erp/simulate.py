@@ -124,12 +124,15 @@ def simulate_day(s: Scenario, net: RoadNetwork, cfg: Config, planner: TeamPlanne
         (SPEC_A2 §5.7); one Assignment per member. T-21: (R1, R2) depart at 0. T-24: an
         incident at 107 is first planned at 120. T-25: nothing departs at or after H; pending
         incidents are "end of day". Deterministic for equal inputs.
+        Overtime of shift j whose job ends after the next shift start s_{j+1} (OQ-48, option
+        2): t_back(r, j) = s_{j+1}, so overtime(r, j) = s_{j+1} − e_j; with shifts [0, 1000)
+        and [1200, 5000) and a job from 900 to 1600, overtime(r, 0) = 200.
     Hints
         State transitions at equal times run in the order service ends, move ends, shift ends,
         drive-back ends, shift starts; responders in natural id order. Free means
         free_at <= t + EPS (SPEC §0).
     Complexity: O(#decision times · planner cost)
-    References: SPEC_A2 §3, §4, §5.7; SPEC §5.11; A-03, A-22 … A-25, A-30, A-36, OQ-36, OQ-37, OQ-47
+    References: SPEC_A2 §3, §4, §5.7; SPEC §5.11; A-03, A-22 … A-25, A-30, A-36, OQ-36, OQ-37, OQ-47, OQ-48
     """
     a1_profile = s.shifts is None
     day_end = cfg.day_end
@@ -219,8 +222,9 @@ def simulate_day(s: Scenario, net: RoadNetwork, cfg: Config, planner: TeamPlanne
                 loc = payload
                 st.job_location = None
                 if not a1_profile and on_duty(st, te) and st.open_shift is not None:
-                    # a job of an earlier shift ended inside a later shift: t_back undefined
-                    raise NotImplementedError("OQ-48")
+                    # a job of shift j ended inside a later shift (OQ-48, option 2):
+                    # t_back(r, j) = s_{j+1}, so overtime(r, j) = s_{j+1} - e_j
+                    record_back(st, st.duty[st.open_shift + 1][0])          # type: ignore[index]
                 activity, pos, free, dest = after_job_outcome(st, loc, te)
                 if activity == "idle":
                     if dest != loc:
@@ -253,6 +257,9 @@ def simulate_day(s: Scenario, net: RoadNetwork, cfg: Config, planner: TeamPlanne
                     st.open_shift = payload
                     drive_back(st, te, st.position)
                 else:
+                    if st.activity == "job" and st.open_shift is not None:
+                        # one job spans the whole next shift: OQ-48 option 2 for the earlier one
+                        record_back(st, st.duty[st.open_shift + 1][0])      # type: ignore[index]
                     st.open_shift = payload
             elif kind == "shift_start":
                 if st.activity == "idle":
