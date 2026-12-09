@@ -40,6 +40,7 @@ Source: A1 `SPEC.md` §11 (now `docs/SPEC.md` §11). All questions resolved by t
 | OQ-45 | Greedy planner for teams | Accepted: proposal | — |
 | OQ-46 | Cost for teams and overtime | Accepted: proposal (option 1) | — |
 | OQ-47 | A1 calls of `simulate` under the A2 signature | Accepted: option 3 | — |
+| OQ-48 | Overtime of a shift whose last job ends inside the next shift | PENDING — student | — |
 
 ***
 ## OQ-01 — HMM first step
@@ -740,6 +741,34 @@ Question: How do the five A1 test calls of `simulate` with the A1 signature keep
   breaking "no A1 test is changed" (§1.3), L-AST3 or the dependency rule of §1.4?
 
 Answer: Accepted; Option (3) has been selected: as in (1), the A2 loop gets its own name `simulate_day(...)`.
+
+***
+## OQ-48 — Overtime of a shift whose last job ends inside the next shift
+
+Date: 2026-12-09
+
+Who: Claude Code (claude-opus-5-5), M1 build (`dev_notes/prompts/A2/03_m1_build.md`); answer: —
+
+Context: SPEC_A2 §3.5 defines `overtime(r, j) = max(0, t_back(r, j) − e_j)`, with t_back = the
+  arrival at start_location of the drive that follows e_j, or e_j if the responder is idle at its
+  start_location at e_j, or the end of its last job if there is no route back. OQ-40 (a) decides
+  that a job still running at the next shift start s_{j+1} is not interrupted and that, when it
+  ends, the after-job rule of the mode applies (not A-36), because the responder is on duty again.
+  In that case there is no drive back after e_j, so none of the three cases of §3.5 gives t_back
+  for shift j. The city cannot produce the case today (gaps of 7 200 s between the shifts of one
+  responder, R3; time_required ≤ 2 400 s in the 180 generated days), but a fixture or another
+  roster can. `simulate_day` raises `NotImplementedError("OQ-48")` on this path.
+  Options: (1) t_back(r, j) = the end F of that job, so overtime = F − e_j (the work after e_j is
+  counted, the after-job move in the next shift is not); (2) t_back(r, j) = s_{j+1}, so overtime =
+  s_{j+1} − e_j (the gap is counted as overtime, the rest is work in shift j + 1); (3) the job is
+  counted in both shifts and t_back as in option 1, with the next shift's own overtime computed as
+  usual.
+  Proposal (not a decision): option 2, because duty in shift j + 1 is not overtime (A-23).
+
+Question: Which t_back, and therefore which overtime, does shift j get when the job of shift j
+  ends after the next shift start s_{j+1} of the same responder?
+
+Answer: PENDING — student
 
 ***
 ## OQ-999 — <Short name>

@@ -314,7 +314,7 @@ def simulate_day(s: Scenario, net: RoadNetwork, cfg: Config, planner: TeamPlanne
                 log.append(f"t={t:g}: dispatch {m} -> {iid} via {'-'.join(routes[m].path)}, "
                            f"arrival {arrivals[m]:g}, service start {service_start:g}, "
                            f"free at {st.free_at:g} at {st.position}")
-                if finish <= t + EPS:
+                if st.free_at <= t + EPS:                          # zero-length job: free again now
                     repeat = True
             used.update(team)
             del pending[iid]

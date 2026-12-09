@@ -16,6 +16,7 @@
 | D-22 | The recon was reading the generator's hidden code | accepted | — |
 | D-23 | Consistency checks in Claude chat sessions | accepted | — |
 | D-24 | Docstring format for A2 code | accepted | — |
+| D-25 | Runtime of the CSP planner on 12-hour A2 days | PENDING — student | — |
 
 ***
 ## D-01 — Under-specified "return to base" mode (decision #2)
@@ -555,6 +556,59 @@ Change:
   5. Prompt 3 creates the kernel stubs in this form.
 
 Decision: accepted
+***
+## D-25 — Runtime of the CSP planner on 12-hour A2 days
+
+Phase: A2-3 M1 build, before the baseline evaluation (§9.6 step 2)
+
+Date: 2026-12-09
+
+Who: drafted by Claude Code (claude-opus-5-5), M1 build (`dev_notes/prompts/A2/03_m1_build.md`); decision: —
+
+How found: `src/experiments/timing.py` (portion 8), report in `outputs/a2_timing.md`
+  (git-ignored). Evaluation days 0 and 1 (seed 73), scales 1.0 and 1.3, `--after-job on-site`,
+  default limits (Δ = 15 s, `csp_node_limit` = 200 000), 8 runs in parallel, 30 min limit each.
+
+Context: SPEC_A2 §4 plans at every decision time at which an incident is pending and a responder
+  is on duty and idle; with ticks of 15 s that is about 2 300 – 3 000 planner calls per day. The
+  default planner (team CSP) cannot be measured yet (STUDENT kernels); `--a1-kernels` is the
+  closest proxy, `--planner greedy` the floor.
+
+Analysis:
+  1. `--a1-kernels`: none of the 4 runs finished in 30 min; simulated time reached 1 755 – 4 875 s of
+     43 200 s (102 – 284 planner calls). Slowest single call 3.1 min (scale 1.0) and 5.9 – 6.2 min
+     (scale 1.3); 0 – 7 calls per run hit the node limit. Linear extrapolation gives at least
+     6.4 h per day at scale 1.0 and 8.6 h at 1.3, i.e. at least 900 h for the baseline (120
+     day-runs), 1 350 h for the forecast evaluation (180) and 1 160 h for ablations 1 – 6 (180).
+     The real values are higher: the backlog grows later in the day.
+  2. `--planner greedy`: 2.7 – 7.6 s per day (pending incidents per call up to 77 at scale 1.3).
+  3. The team CSP has larger domains (up to 84 teams per incident, against at most 14 single
+     responders), so it is expected to be slower than the A1 kernels, not faster.
+  4. Profile (cProfile, A1 kernels): more than 90 % of the time is spent in schedule evaluations
+     from scratch (`allocation._schedule`, called by `schedule_cost` / `simulate_schedule` from the
+     kernels' forward checking): about 1.3 million evaluations per minute of wall time.
+  The deadline does not allow these runs. No limit was changed in M1.
+
+Change: none yet. Options, each with its effect:
+  (1) Run days in parallel processes in `evaluate.py` (`--jobs N`). No change of results; at most
+      ~16× faster on this machine, so not enough alone.
+  (2) Memoise `team_schedule_cost` per AllocationProblem (key = the assignment). No change of
+      results (ENG); the kernels evaluate the same partial assignments in forward checking and in
+      the value order, so a factor of about 2 is expected; not enough alone.
+  (3) A smaller `csp_node_limit` for A2 runs (e.g. 2 000 – 5 000, set by `--csp-node-limit` in
+      the §9 commands); results remain anytime B&B with the greedy incumbent and
+      `csp_all_optimal` / limit hits are reported. The A1 regression keeps the default
+      (S1 – S3 need far fewer nodes; to be checked).
+  (4) Plan only when the inputs change (a new release, a responder becomes idle, a shift
+      boundary), not at every tick with pending incidents. Changes A-24 decision times for
+      planning (needs an A-entry update) and cuts the number of calls.
+  (5) Limit the number of CSP variables per call (e.g. the k first incidents in order_key order;
+      the others wait for a later call). Changes the model of SPEC_A2 §5.1.
+  (6) A wall-clock budget per call. Not deterministic (SPEC_A2 §0.3), so not proposed.
+  Proposal (not a decision): (1) + (2) as engineering, plus (3) with the value chosen by a
+  measurement of the team kernels once they exist; (4) or (5) only if that is still too slow.
+
+Decision: PENDING — student
 ***
 ## D-999 — <Short name>
 
