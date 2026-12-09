@@ -16,7 +16,7 @@
 | D-22 | The recon was reading the generator's hidden code | accepted | — |
 | D-23 | Consistency checks in Claude chat sessions | accepted | — |
 | D-24 | Docstring format for A2 code | accepted | — |
-| D-25 | Runtime of the CSP planner on 12-hour A2 days | PENDING — student | — |
+| D-25 | Runtime of the CSP planner on 12-hour A2 days | accepted: Options (1), (2), and (3) have been selected. | — |
 
 ***
 ## D-01 — Under-specified "return to base" mode (decision #2)
@@ -608,7 +608,7 @@ Change: none yet. Options, each with its effect:
   Proposal (not a decision): (1) + (2) as engineering, plus (3) with the value chosen by a
   measurement of the team kernels once they exist; (4) or (5) only if that is still too slow.
 
-Decision: PENDING — student
+Decision: Proposal accepted: Options (1), (2), and (3) have been selected.
 ***
 ## D-999 — <Short name>
 

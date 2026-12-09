@@ -40,7 +40,7 @@ Source: A1 `SPEC.md` §11 (now `docs/SPEC.md` §11). All questions resolved by t
 | OQ-45 | Greedy planner for teams | Accepted: proposal | — |
 | OQ-46 | Cost for teams and overtime | Accepted: proposal (option 1) | — |
 | OQ-47 | A1 calls of `simulate` under the A2 signature | Accepted: option 3 | — |
-| OQ-48 | Overtime of a shift whose last job ends inside the next shift | PENDING — student | — |
+| OQ-48 | Overtime of a shift whose last job ends inside the next shift | Accepted: option 2| — |
 
 ***
 ## OQ-01 — HMM first step
@@ -768,7 +768,7 @@ Context: SPEC_A2 §3.5 defines `overtime(r, j) = max(0, t_back(r, j) − e_j)`, 
 Question: Which t_back, and therefore which overtime, does shift j get when the job of shift j
   ends after the next shift start s_{j+1} of the same responder?
 
-Answer: PENDING — student
+Answer: Accepted: option 2.
 
 ***
 ## OQ-999 — <Short name>
