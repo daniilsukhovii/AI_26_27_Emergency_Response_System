@@ -747,7 +747,7 @@ Answer: Accepted; Option (3) has been selected: as in (1), the A2 loop gets its 
 
 Date: 2026-12-09
 
-Who: Claude Code (claude-opus-5-5), M1 build (`dev_notes/prompts/A2/03_m1_build.md`); answer: —
+Who: Claude Code (claude-opus-5-5), M1 build (`dev_notes/prompts/A2/03_m1_build.md`); answer: Daniil Sukhovii
 
 Context: SPEC_A2 §3.5 defines `overtime(r, j) = max(0, t_back(r, j) − e_j)`, with t_back = the
   arrival at start_location of the drive that follows e_j, or e_j if the responder is idle at its
@@ -769,6 +769,10 @@ Question: Which t_back, and therefore which overtime, does shift j get when the 
   ends after the next shift start s_{j+1} of the same responder?
 
 Answer: Accepted: option 2.
+  Addition (2026-12-09, after 03c): (a) a job that runs through one or more whole later shifts
+  closes each of them the same way: t_back(r, k) = s_{k+1} for every shift k it crosses;
+  (b) a drive back or after-job move that is still running at s_{j+1} is capped the same way:
+  t_back(r, j) = min(end of the move, s_{j+1}). Neither case occurs with the city roster.
 
 ***
 ## OQ-999 — <Short name>

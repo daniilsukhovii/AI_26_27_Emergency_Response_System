@@ -589,24 +589,7 @@ Analysis:
      kernels' forward checking): about 1.3 million evaluations per minute of wall time.
   The deadline does not allow these runs. No limit was changed in M1.
 
-Change: none yet. Options, each with its effect:
-  (1) Run days in parallel processes in `evaluate.py` (`--jobs N`). No change of results; at most
-      ~16× faster on this machine, so not enough alone.
-  (2) Memoise `team_schedule_cost` per AllocationProblem (key = the assignment). No change of
-      results (ENG); the kernels evaluate the same partial assignments in forward checking and in
-      the value order, so a factor of about 2 is expected; not enough alone.
-  (3) A smaller `csp_node_limit` for A2 runs (e.g. 2 000 – 5 000, set by `--csp-node-limit` in
-      the §9 commands); results remain anytime B&B with the greedy incumbent and
-      `csp_all_optimal` / limit hits are reported. The A1 regression keeps the default
-      (S1 – S3 need far fewer nodes; to be checked).
-  (4) Plan only when the inputs change (a new release, a responder becomes idle, a shift
-      boundary), not at every tick with pending incidents. Changes A-24 decision times for
-      planning (needs an A-entry update) and cuts the number of calls.
-  (5) Limit the number of CSP variables per call (e.g. the k first incidents in order_key order;
-      the others wait for a later call). Changes the model of SPEC_A2 §5.1.
-  (6) A wall-clock budget per call. Not deterministic (SPEC_A2 §0.3), so not proposed.
-  Proposal (not a decision): (1) + (2) as engineering, plus (3) with the value chosen by a
-  measurement of the team kernels once they exist; (4) or (5) only if that is still too slow.
+Change: (1) `evaluate.py --jobs N` runs each day in its own spawn process; rows are collected in system/day order, so per_day.csv, summary.md (which leaves `--jobs` out of the recorded command) and the run folders do not depend on N. (2) `allocation.py` memoises schedule evaluation per AllocationProblem: independent responder components are simulated once by the statements of `_schedule`, and new assignments are derived from evaluated ones; the cost sum stays sequential in natural incident id order. Results are unchanged bit for bit (property tests; full eval day 0 gives an identical SimulationResult at node limits 50 and 200). Speed-up 4.3× at limit 50 and 4.4× at limit 200 (A1 kernels); peak memory ≤ 271 MB per process; the uncached path remains as `reference_evaluation()`. (3) `timing.py --csp-node-limit` measures several limits; with the A1 kernels the §9 runs (360 day-runs) need 12 / 42 / ≥ 202 / ≥ 501 core-hours at limits 50 / 200 / 1 000 / 5 000. The A2 value is chosen from the team-kernel measurement. The default `csp_node_limit` is unchanged.
 
 Decision: Proposal accepted: Options (1), (2), and (3) have been selected.
 ***
