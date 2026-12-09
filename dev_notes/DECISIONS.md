@@ -14,6 +14,7 @@
 | D-10 | Independent audit session (Prompt 4) and fixes (Prompt 5) | accepted, AUD-2 not modified | D10 |
 | D-21 | Migration to the WDD template | accepted | — |
 | D-22 | The recon was reading the generator's hidden code | accepted | — |
+| D-23 | Consistency checks in Claude chat sessions | accepted | — |
 
 ***
 ## D-01 — Under-specified "return to base" mode (decision #2)
@@ -495,6 +496,32 @@ Change:
      are allowed in the simulation harness.
   2. `SPEC_A2.md`: leak test — `src/` does not import hidden modules.
   3. Report, LLM page: mention this case and what from it made it into the report.
+
+Decision: accepted
+***
+## D-23 — Consistency checks in Claude chat sessions
+
+Phase: A2-2 SPEC_A2, between the Claude Code prompts
+
+Date: 2026-12-09
+
+Who: drafted by Claude (claude.ai chat, Claude Opus 5.5); decision: Daniil Sukhovii
+
+Context: Besides the Claude Code sessions recorded in `dev_notes/prompts/`, the student uses Claude
+  chat sessions in the claude.ai to check that the repository stays consistent: the
+  A-, D-, OQ- and T-entries, `CLAUDE.md`, the prompts and `docs/SPEC_A2.md`, against each other and
+  against `Assignment2.pdf`. These sessions are not recorded verbatim; this entry records their role.
+
+Change:
+  1. Chat (2026-12-08 … 2026-12-09): checked that the repository was ready
+     for prompt 2 and updated `prompts/A2/02_spec_a2.md` before it was run (1ebb288); pointed out
+     contradictions (e.g. A-30 vs the harness arguments, T-28 vs A-26, A-31 vs A-36, the overtime
+     of T-23).
+  2. Chat on the next step (2026-12-09): SPEC_A2 §1.3, §10 and §10.14 no longer allow A1 test
+     changes "apart from OQ-34 / OQ-35" (neither answer changes an A1 test); §0.2 and §5.5 state
+     that "both modes" means both kernel modes, not both profiles; the conflict between the A1
+     calls of `simulate` and SPEC_A2 §4, L-AST3 and §1.4 is opened as OQ-47; AQ-25 is removed from
+     `ACTIVEQUEUE.md`, because the migration was merged in 8c428f4 and is on origin/main.
 
 Decision: accepted
 ***

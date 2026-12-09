@@ -3,7 +3,8 @@
 Status: draft written by Claude Code (claude-opus-5-5) from `dev_notes/prompts/A2/02_spec_a2.md`
 (2026-12-09). Open questions OQ-34 … OQ-46 (§12): the student answered all of them (OQ-36 and
 OQ-40 with changes, OQ-44 with ablation 7 only if time permits, the others as proposed); these rules
-are binding. A later change to an answer updates this spec first.
+are binding. A later change to an answer updates this spec first. OQ-47 (added 2026-12-09 in a
+consistency check, D-23) is open.
 
 Sources (nothing else is normative): **[A2 §x]** = `docs/assignments/Assignment2.pdf` (has
 priority); **[A1 §x]** = `docs/assignments/Assignment1.pdf`; **SPEC §x** = `docs/SPEC.md` (frozen
@@ -44,8 +45,11 @@ exists:
 
 Decided in A-32: both kernel modes (the default team kernels and `--a1-kernels`) run on the A1
 inputs, and on `data/Scenarios/Scenario1-3` both **reproduce `results/` byte for byte**
-(`results/Scenario{1,2,3}/statistics.txt` and `results/sensitivity.md`). Shifts, releases and the end
-of the day (A-23 … A-25) apply in both modes. Why this can hold:
+(`results/Scenario{1,2,3}/statistics.txt` and `results/sensitivity.md`). In this spec "both modes"
+always means both **kernel** modes, never both profiles. On A2 days (A2 profile), shifts, releases,
+the end of the day (A-23 … A-25) and A-36 apply in both kernel modes. In the A1 profile, both kernel
+modes follow the A1-profile rules of the OQ-36 decision below (A1 event timing, no A2 output lines,
+no A-36). Why byte-identical results can hold:
 
 * With one skill per incident a pair can never be a minimal cover, because a pair would need one
   member that has the skill, and that member covers it alone. So the team domains contain only
@@ -150,8 +154,10 @@ plan.json ─► validate (independent reconstruction, §7) ─► timeline + ou
    `simulate`, `validate`, `stats`, `output`, `run.py`, plus `experiments/evaluate.py` (modes
    `on-site`, `return`). M1 tests pass: §10.1–§10.8; §10.9 rows T-21 … T-26; §10.12 L-AST1 …
    L-AST3, and L-DYN1 / L-DYN2 in `on-site` mode (without their forecaster parts); §10.13 the
-   first item (same generator arguments); §10.14. The A1 suite passes unchanged, apart from the
-   E204 / E501 changes of OQ-34 / OQ-35.
+   first item (same generator arguments); §10.14. Every A1 test passes, and no A1 test is changed,
+   removed, skipped or weakened: under OQ-34 the A1 E204 test still holds (it copies a whole
+   entry), and under OQ-35 E501 is unchanged in the A1 profile. How the five A1 calls of
+   `simulate` with the A1 signature keep working is open (OQ-47, §4).
 2. The baseline evaluation (§9.6, steps 1–2) is run and its summaries are copied to
    `results/a2_baseline/`. The student sets the tag `a2-baseline`. No M2 module, no
    `--after-job forecast` and no training code exists at this commit.
@@ -498,6 +504,12 @@ def simulate(s: Scenario, net: RoadNetwork, cfg: Config, planner: TeamPlanner,
 `greedy_planner`) return `incident → responder`; the wrapper `as_team_planner` turns each value r
 into `(r,)` (ENG, in `simulate.py`, so `csp.py` stays unchanged).
 
+**Open (OQ-47, PENDING — student).** Five A1 test calls use `simulate(s, net, cfg, planner, router)`
+with an A1 planner (`tests/test_simulate.py`, `tests/test_traps.py`). With the signature above,
+L-AST3 (`simulate.py` never reads `.incidents` of the scenario) and §1.4 (`simulate` never imports
+`release`, where `CsvReplaySource` lives), these calls fail unless the tests change, which §1.3
+forbids. Not stated in the sources; options in OQ-47.
+
 **Decision times (A-24 option 1).** The union of:
 (i) ticks `kΔ` with `0 ≤ kΔ < H`, Δ = `cfg.tick` = 15 s;
 (ii) every `shift_start` and `shift_end` of any responder (A2 profile; none in the A1 profile, OQ-36 c);
@@ -695,8 +707,8 @@ the greedy team mapping for this event and logs a warning (as SPEC §5.9).
 `csp.select_unassigned_variable`, `csp.forward_check` and `csp.solve_allocation` are byte-identical
 to tag 1.00.0, and so are their tests. They run on the same `AllocationProblem`: `p.domains` holds
 single responders with `req ⊆ cap` that can still depart today (A-12 semantics). `simulate_schedule`
-/ `schedule_cost` are the duty-aware one-member case of §5.2. Shifts, releases, the end of the day
-and A-36 apply (A-32). On A2 days a two-skill incident without a single coverer that can depart has
+/ `schedule_cost` are the duty-aware one-member case of §5.2. On A2 days, shifts, releases, the end
+of the day and A-36 apply (A-32); in the A1 profile, the OQ-36 rules of §0.2 apply. On A2 days a two-skill incident without a single coverer that can depart has
 an empty domain and waits, which is the A-12 behaviour this mode measures.
 
 ### 5.6 Greedy adapted to teams (Extends SPEC §5.10; OQ-08; OQ-45)
@@ -1222,7 +1234,8 @@ T-REL-EQ).
 ## 10. Tests (Extends SPEC §8)
 
 Tolerances as SPEC §8 (times `abs=1e-3` s; learning-kernel values `abs=1e-6`). The A1 suite stays
-and must pass, except for the E204 / E501 changes that OQ-34 / OQ-35 decide. Tests of STUDENT
+and must pass with no test changed (§1.3: OQ-34 and OQ-35 change no A1 test; the A1 calls of
+`simulate`: OQ-47). Tests of STUDENT
 functions fail until the student writes the kernels; they are never weakened [C]. Numeric
 pipeline fixtures use `Config(use_bayes=False, use_hmm=False)`, so the edge weight is exactly
 `distance / speed` (T-W8).
@@ -1413,7 +1426,7 @@ input arrays; 200 SGD steps on a fixed batch lower the loss.
 **T-A1REG:** for S1–S3, `statistics.txt` with the default team kernels and with `--a1-kernels`
 equals `results/ScenarioK/statistics.txt` byte for byte;
 `sensitivity.py` reproduces `results/sensitivity.md`. Follows OQ-36 (answered). Every A1 test passes
-unchanged (apart from OQ-34 / OQ-35).
+unchanged (§1.3).
 
 ---
 
@@ -1459,6 +1472,7 @@ unchanged (apart from OQ-34 / OQ-35).
 | OQ-44 | Which extra ablations, and which statistical comparison? | paired per-day differences with a 95 % t-interval and win counts; ablations 5–7 of §9.5 | accepted; ablations 1–6 run, 7 only if time permits | §9.4, §9.5 |
 | OQ-45 | How is the greedy planner adapted to teams? | §5.6: incumbent = earliest service start over all teams; comparison = all members free now, no reservations | accepted | §5.6 |
 | OQ-46 | Does the cost contain anything beyond A1's 4 components (overtime, team size)? | no: arrival := service start; overtime reported only; single responders win exact ties | accepted | §5.3 |
+| OQ-47 | How do the five A1 test calls of `simulate` with the A1 signature keep working under §4, L-AST3 and §1.4? | see OQ-47 (options 1–3) | PENDING — student | §1.3, §4, §10, §10.12 |
 
 ---
 

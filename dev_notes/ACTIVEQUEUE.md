@@ -6,7 +6,6 @@
 | AQ-22 | A1 paths in texts that may not be changed | open | — |
 | AQ-23 | Template fields without A1 source text | open | — |
 | AQ-24 | Trap-case IDs look like SPEC test IDs | open | — |
-| AQ-25 | main still has the pre-migration state | open | — |
 
 ***
 ## AQ-21 — Old-style references left in code, tests, SPEC and prompts
@@ -104,27 +103,6 @@ Options:
 2. Use a different prefix for new SPEC test IDs in A2.
 
 Current state: option 1 is in place.
-
-***
-## AQ-25 — main still has the pre-migration state
-
-Date: 2026-12-06
-
-Who: Claude Code (claude-opus-5-5), during the A2-0 migration (D-21)
-
-Context: The migration lives on branch `a2/migration` (7 commits on top of `5f2db17`: the 6
-migration commits 0/5 ... 5/5 and the student's Decision commit `86cfbe9`; then the audit record
-and its MIG-n fixes). The rules of the migration forbid pushing, merging and tagging.
-
-Problem: Until the branch is merged, `main` (and `origin/main`) still has
-`prompts/A1/04_audit_answer.md` with the three PyCharm edits and `Assignment2.pdf` in the root;
-`main` is also 1 commit ahead of `origin/main` (`5f2db17`, not pushed). PyCharm run
-configurations in `.idea/` (git-ignored) may still point to `run.py` and `Scenarios/`.
-
-Options:
-1. The student reviews `a2/migration`, then merges and pushes it.
-
-Current state: open; waiting for the independent check and the student.
 
 ***
 ## AQ-999 — <Short name>

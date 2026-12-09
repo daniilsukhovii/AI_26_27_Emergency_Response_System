@@ -39,6 +39,7 @@ Source: A1 `SPEC.md` §11 (now `docs/SPEC.md` §11). All questions resolved by t
 | OQ-44 | Extra ablations and the statistical comparison | Accepted: statistics as proposed; ablations 1–6 run, 7 if time permits | — |
 | OQ-45 | Greedy planner for teams | Accepted: proposal | — |
 | OQ-46 | Cost for teams and overtime | Accepted: proposal (option 1) | — |
+| OQ-47 | A1 calls of `simulate` under the A2 signature | PENDING — student | — |
 
 ***
 ## OQ-01 — HMM first step
@@ -705,6 +706,40 @@ Question: Does the CSP cost for teams contain anything beyond the 4 A1 component
 Answer: Accepted: proposal (option 1). The 4 A1 components with arrival := service start;
     overtime is reported, not optimised; single responders win only on exact ties, through the
     value order (SPEC_A2 §5.3).
+
+***
+## OQ-47 — A1 calls of `simulate` under the A2 signature
+
+Date: 2026-12-09
+
+Who: Claude (claude.ai chat, Claude Opus 5.5), consistency check of SPEC_A2 (D-23); answer: PENDING.
+
+Context: SPEC_A2 §1.3, §10 and §10.14 require that no A1 test is changed. Five A1 test calls use
+  the A1 signature `simulate(s, net, cfg, planner, router)` with an A1 planner (incident →
+  responder id): `tests/test_simulate.py` lines 49, 59, 68, 147 and `tests/test_traps.py` line 34.
+  SPEC_A2 §4 adds two required parameters (`source`, `after_job`), L-AST3 forbids `simulate.py` to
+  read `.incidents` of the scenario, and §1.4 forbids `simulate` to import `release`, where
+  `CsvReplaySource` lives (§2.4). Under these three rules the A1 calls fail unless the tests change.
+  Options:
+  (1) `source` and `after_job` become optional (default None). `IncidentSource` and
+  `CsvReplaySource` move from `release.py` to a new module `src/erp/replay.py`, which `simulate` may
+  import; `release.py` keeps only `GeneratorSource` and stays the only module that imports
+  `incident_generator`. With `source=None`, `simulate` builds `CsvReplaySource(s.incidents)`; this
+  is the only read of `s.incidents` in `simulate.py`, and L-AST3 allows exactly this one. With
+  `after_job=None` the policy follows `cfg.after_job`. A planner value that is a responder id is
+  wrapped as `(r,)`.
+  (2) Keep §4 and L-AST3 as they are and change the five A1 test calls so that they pass a source
+  and a policy (an exception to "no A1 test is changed", recorded as a D-entry).
+  (3) As (1), but the A2 loop gets its own name `simulate_day(...)` with `source` and `after_job`
+  required; `simulate(...)` keeps the A1 signature and only builds the defaults and calls it.
+  `run.py`, `evaluate.py` and the A2 tests call `simulate_day`; L-AST3 checks `simulate_day`.
+  Proposal (not a decision): option 3. The A1 tests stay byte-identical, the A2 code path never
+  reads `s.incidents`, and CSV replay applies the same release rule as the generator (§2.4).
+
+Question: How do the five A1 test calls of `simulate` with the A1 signature keep working, without
+  breaking "no A1 test is changed" (§1.3), L-AST3 or the dependency rule of §1.4?
+
+Answer: Accepted; Option (3) has been selected: as in (1), the A2 loop gets its own name `simulate_day(...)`.
 
 ***
 ## OQ-999 — <Short name>
