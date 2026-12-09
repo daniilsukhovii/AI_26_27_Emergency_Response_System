@@ -13,6 +13,7 @@
 | D-09 | Ablation runs evaluated themselves with their own simplified model | accepted | D09 |
 | D-10 | Independent audit session (Prompt 4) and fixes (Prompt 5) | accepted, AUD-2 not modified | D10 |
 | D-21 | Migration to the WDD template | accepted | — |
+| D-22 | The recon was reading the generator's hidden code | accepted | — |
 
 ***
 ## D-01 — Under-specified "return to base" mode (decision #2)
@@ -108,7 +109,7 @@ Analysis: done_when 1 of Prompt 1 explicitly asked for function signatures and
 
 LLM review found: the blocks were never executed and are not valid as written.
   Example: Config (§5.1) declares a dict default in a frozen dataclass, which
-  raises "ValueError: mutable default <class 'dict'> ... use default_factory"
+  raises "ValueError: mutable default class 'dict' ... use default_factory"
   when run.
 
 Change: none in SPEC.md; the snippets are treated as a contract for names,
@@ -458,7 +459,7 @@ Decision: accepted
 
 ***
 
-## D-22 — The intelligence agent was reading the generator's hidden code
+## D-22 — The recon was reading the generator's hidden code
 
 Phase: A2-1 recon
 
@@ -487,7 +488,7 @@ Analysis:
     from the public graph, not from the generator’s districts.
   - Risk: if a decision is later based on these qualitative facts,
     it would constitute knowledge of hidden rules.
-  - 
+
 Change:
   1. `CLAUDE.md`: Prohibit the import and execution of hidden modules and functions from
      the R1 list. Only `IncidentGenerator(...)` and `release_until(t)`

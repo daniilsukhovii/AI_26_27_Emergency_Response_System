@@ -8,3 +8,16 @@ Code lives in src/, data in data/, tests in tests/.
 dev_notes entries follow the formats of the -999 template entries; the -999 template entry stays at the bottom of its file; new IDs start at 21.
 Claude Code may draft dev_notes entries, but writes "Decision: PENDING — student" or "Answer: PENDING — student" and never decides them.
 Files in dev_notes/prompts/ are verbatim records and are never edited.
+
+Hidden generator code (D-22, A-30):
+- Only src/erp/release.py imports incident_generator, and only to create
+  IncidentGenerator(seed, split, day, demand_scale) and call release_until(t).
+  Running the generator's CLI to write day folders is allowed.
+- No file in src/ or tests/ imports demand_process, or calls or reads
+  generate_incidents, load_city, episode_seed, VERSION or the private
+  attributes of IncidentGenerator (_incidents, _index, _time).
+- Seeds, split names, day indices, scenario folder names and splits.csv never
+  reach the planner or the learning component as inputs. splits.csv only
+  selects which days are used for training, validation and evaluation.
+- Do not open incident_generator.py or demand_process.py; their interface is
+  in data/a2_package/README.md.

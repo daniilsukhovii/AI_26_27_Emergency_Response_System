@@ -13,12 +13,11 @@
 | A-09 | Response time | arrival time − incident timestamp | [D 9] |
 | A-10 | % of deadlines met | Of all incidents | [D 10] |
 | A-11 | Optimisation objective | Lexicographic | [D 11] |
-| A-12 | One responder per incident | one responder per incident | [D add.] |
+| A-12 | One responder per incident | one responder per incident; superseded in A2 by A-21 | [D add.] |
 | A-13 | Static road states | road states are static during the simulation (reports refer to t = 0) | [D add.] |
 | A-14 | Local weather | weather is local to the reported road | [D add.] |
 | A-15 | Direction-dependent reports | reports depend on the direction of the road (`from → to`) | [D add.] |
 | A-16 | Fractional seconds | fractional seconds are allowed and must not be truncated | [D add.] |
-| A-12 | One responder per incident | one responder per incident; superseded in A2 by A-21 | [D add.] |
 | A-21 | Teams for multi-skill incidents | Teams of ≤ 2 responders, minimal covers only | — |
 | A-22 | Service start, metrics and plan.json for a team | Service starts at last arrival; one plan entry per responder | — |
 | A-23 | Responder state: free / busy / on duty / off duty | Dispatch only on duty, overtime allowed; strict rule as a flag | — |
@@ -29,6 +28,11 @@
 | A-28 | Baseline | Adapted model, on-site and return; tag a2-baseline | — |
 | A-29 | Evaluation protocol | 96/24 days (seed 42), 30 evaluation days (seed 73), scale 1.0 + 1.3 stress | — |
 | A-30 | Forbidden inputs and the generator access point | One harness module; static AST test | — |
+| A-31 | Waiting station with --after-job forecast | Own-type station with minimal expected travel time; zone weight = share of required skills held, last 60 min | — |
+| A-32 | A1 kernels and the team kernels | A1 kernels unchanged; team kernels by default; `--a1-kernels` | — |
+| A-33 | Forecast target and its window | Truncated window [t, min(t + 1800, 43 200)); grid 180 s | — |
+| A-34 | Forecast at the start of the day | Hourly-mean fallback for t < W; t < W samples in training, not in evaluation | — |
+| A-35 | Feature window W | W = 1800 s | — |
 
 ***
 ## Preamble (A1, frozen)
@@ -437,7 +441,7 @@ Options:
 
 Analysis: The target variable is independent of policy, so supervised learning
   is clean. The quality of the prediction is evaluated separately from the dispatch: against the hourly
-  average and against persistence. RL requires hundreds of full simulations.
+  average and against persistence. RL requires hundreds of full simulations. Start of the day: A-34
 
 Decision: 1. Student Kernel: forward, backprop, SGD, softmax +
   cross-entropy.
@@ -459,7 +463,7 @@ Options:
 Analysis: Option 1 is easy to explain, and it naturally provides positioning targets
   (stations); it is computed solely from the public graph.
 
-Decision: 1
+Decision: 1. Direction from the station to the node.
 
 ***
 ## A-28 — Baseline
@@ -502,24 +506,195 @@ Analysis: 8 days is not enough for a comparison; at 30 days, the confidence inte
 Decision: 1
 
 ***
-## A-30 — Prohibited Entrances and Access Points to the Generator
+## A-30 — Forbidden inputs and the generator access point
 
-Date: 2026-12-07
+Date: 2026-12-08
 
 Who: Daniil Sukhovii
 
-Context: Assignment 2, Section 2.2; R1 (list of hidden parts); D-22.
+Context: Assignment 2, Section 2.2; R1 (list of hidden parts); D-22. The harness
+  needs seed, split, day and demand scale to create a generator; the planner and
+  the learning component must never see them.
 
 Options:
-1. Only one harness module (<src/erp/release.py>) imports IncidentGenerator and
-   calls `release_until`. `demand_process`, `generate_incidents`, `load_city`, `episode_seed`,
-   `VERSION`, the attributes `_incidents/_index/_time`, `seeds`, split names, and scenario folder names are not
-   used anywhere. `splits.csv` only selects days for training and evaluation.
-2. No separate module; the restriction is only in `CLAUDE.md`.
+1. Two separate rules:
+   a. Access: only src/erp/release.py imports incident_generator, and only to
+      create IncidentGenerator(seed, split, day, demand_scale) and call
+      release_until(t). No file in src/ or tests/ imports demand_process or uses
+      generate_incidents, load_city, episode_seed, VERSION or the attributes
+      _incidents, _index, _time.
+   b. Inputs: seeds, split names, day indices, scenario folder names and
+      splits.csv are never inputs of the planner or the learning component.
+      splits.csv only selects which days are used for training, validation and
+      evaluation.
+2. No separate module; the restriction is only in CLAUDE.md.
 
-Analysis: Option 1 produces a static AST test, which can be displayed in red (D-22).
+Analysis: Option 1 separates who may call the generator from what may reach the
+  model, so the harness can pass seeds without leaking them. Rule a gives a
+  static AST test that can be shown failing (D-22); rule b is checked by the
+  leakage test "no incident with timestamp > t used at t" and by a review of the
+  feature list.
 
 Decision: 1
+
+***
+## A-31 — Waiting station with --after-job forecast
+
+Date: 2026-12-08
+
+Who: Daniil Sukhovii
+
+Context: A-26 (the forecast decides where a responder goes after a job),
+  A-27 (9 zones, one per station). Each type has 3 stations: H1–H3, F1–F3,
+  P1–P3 (R2). The forecast p̂_z(t) gives each zone's share of incidents in [t, t + 30 min).
+
+Options:
+1. Nearest station of its own type to the most likely zone:
+   s* = argmin over s in S(type) of T(s, n_z*), z* = argmax_z p̂_z(t).
+2. Station of its own type with the minimal expected travel time:
+   s* = argmin over s in S(type) of Σ_z p̂_z(t) · T(s, n_z).
+   S(Ambulance) = {H1..H3}, S(FireTruck) = {F1..F3}, S(PoliceUnit) = {P1..P3};
+   n_z = station node of zone z; T = travel time on the current network (A*).
+   Skill filter: a. none (type only); b. weight zone z by the share of incidents
+   released in z in the last 60 min that the responder can serve.
+
+Analysis: Check on the 96 training days (seed 42), zones of A-27 (travel time
+  station → node), zone forecast = smoothed-persistence proxy of A-35 (not the
+  MLP). Mean travel time from the chosen station to the incidents of
+  [t, t + 30 min) the responder can serve, grid 180 s, t ≥ 3600: option 2a
+  416–421 s; option 2b 375–395 s; best station in hindsight 339 s. 2b changes
+  the station in 25–50 % of decisions. The per-zone servable share predicts the
+  next 30 min 10–15 % better (squared error) than the hourly mean alone.
+  "Can serve" as the share of required skills held: best or within 1 s of the
+  best under every evaluation; "all" ignores teams (A-21), "any" counts half a
+  team as a full one. W = 60 min beats 30 min by 3–8 s here, unlike A-35: the
+  skill mix of a zone changes more slowly than the location of demand (R5),
+  and 30 min hold about 2 incidents per zone. For 0/0, the hourly mean, zero and
+  smoothing differ by 0.5–4 s without a stable sign; the hourly mean is the
+  same rule as A-34 and needs no extra parameter.
+
+Decision: 2, b, with:
+  w_z(r, t) = Σ_i |req_i ∩ cap_r| / |req_i| / n_z over the n_z incidents
+  released in zone z with t − 3600 ≤ timestamp < t; if n_z = 0,
+  w_z(r, t) = m_r(h(t)), the same share over clock hour h on the training days
+  (saved with the preprocessing, T-27). If Σ_z p̂_z(t) · w_z(r, t) = 0, option 2a.
+  Ties: natural_key of the station id. The move follows the rules of
+  --after-job return (D-01); only the destination differs. A responder whose
+  job ends off duty does not move (A-23 a).
+
+***
+## A-32 — A1 kernels and the team kernels
+
+Date: 2026-12-08
+
+Who: Daniil Sukhovii
+
+Context: A-21. The A1 # STUDENT: kernels in src/erp/csp.py
+  (select_unassigned_variable, forward_check, solve_allocation) take
+  assignment: incident → one responder id; a team needs incident → tuple of ids.
+
+Options:
+1. Keep the A1 kernels byte-identical with their tests; write new student
+   functions with new signatures for teams.
+2. Change the A1 signatures.
+
+Decision: 1. The new team kernels are the default. `--a1-kernels` runs the A1 kernels
+  unchanged (values = single responders, A-12); shifts, releases and the end of
+  the day (A-23 … A-25) apply in both modes. Regression test: on
+  data/Scenarios/Scenario1-3 both modes reproduce results/.
+  Without the ‘shifts.csv’ file, every responder is on duty all day.
+
+***
+## A-33 — Forecast target and its window
+
+Date: 2026-12-08
+
+Who: Daniil Sukhovii
+
+Context: A-26 predicts the zone distribution of incidents in [t, t + 30 min).
+  A day ends at 43 200 s; there are no dispatches after it (A-25), but
+  after-job moves happen until then, so a forecast is needed up to 43 200 s.
+
+Options:
+1. Truncated window: target y_z(t) = n_z[t, t_end) / Σ_z n_z[t, t_end),
+   t_end = min(t + 1800, 43 200). Samples with Σ_z n_z = 0 are skipped in
+   training and in the cross-entropy evaluation, and their number is reported.
+2. Train only on t ≤ 41 400; after that use the model anyway.
+3. After 41 400 s: no forecast moves (fall back to on-site or return).
+Training samples are taken at t = 0, 180, …, 43 020 of each day (grid 180 s).
+  The grid applies to training and to the forecast evaluation only; in the
+  simulation the forecast is computed at every after-job decision time.
+
+Analysis: Option 1 keeps the target defined until the end of the day; the
+  shorter window gives a noisier target in the last 30 min. Option 2 applies the
+  model to clock values it never saw. Option 3 adds a second policy.
+  Grid 180 s: 240 samples per day, 23 040 on the 96 training days and 5 760 on
+  the 24 validation days, 12 times fewer than with the 15-s tick of A-24.
+  Neighbouring samples share 90 % of their window, so they are not independent;
+  days are kept whole in the training / validation split.
+
+Decision: 1; grid 180 s
+
+***
+## A-34 — Forecast at the start of the day
+
+Date: 2026-12-08
+
+Who: Daniil Sukhovii
+
+Context: A-26 builds the features from incidents released in the last W seconds
+  (W = length of the feature window). For t < W this window is cut off by the
+  start of the day, and the first incident comes at 0–674 s (R4). T-28.
+
+Options:
+a. Fallback: for t < W the forecast is the hourly mean m_z(h(t)), not the MLP.
+   m_z(h) = share of zone z among the incidents of clock hour h on the training
+   days; the same m_z(h) as the hourly-mean baseline of A-29; saved with the
+   preprocessing (T-27).
+b. No fallback: features of a cut-off window are normalised by its actual
+   length; the MLP is used for every t.
+c. The MLP learns a correction to the prior: p̂ = softmax(log m(h) + f(x)).
+Samples with t < W, if a is chosen:
+i.  left out of training and of the forecast evaluation;
+ii. used in training, left out of the forecast evaluation.
+
+Analysis: a is easy to explain: without recent incidents the best available
+  forecast is the prior. Its cost is a jump in the forecast at t = W. c needs a
+  change in my forward pass and backpropagation. With ii, the training set
+  keeps all 240 grid points of a day (A-33). The forecast evaluation compares
+  the MLP with the baselines on the same samples t ≥ W only; for t < W all three
+  give the same forecast anyway. The fallback forecasts are still used by the
+  simulation, so they are part of the dispatch metrics of A-29.
+
+Decision: a + ii
+
+***
+## A-35 — Feature window W
+
+Date: 2026-12-08
+
+Who: Daniil Sukhovii
+
+Context: A-26 builds features from incidents released in the last W seconds;
+  A-34 uses W for the start-of-day fallback. R5: the hot zone persists for
+  about an hour.
+
+Options:
+1. W = 1800 s.
+2. W = 3240 s.
+3. W = 3600 s.
+4. Two feature blocks: [t − 1800, t) and [t − 2700, t − 1800).
+
+Analysis: Check on the 96 training days (seed 42), 9 zones of A-27: forecast =
+  zone shares of the incidents released in the last W, smoothed with the hourly
+  mean m_z(h); target = zone shares in [t, t + 1800); grid 180 s, t ≥ 7200,
+  19 080 samples. Cross-entropy: W = 900: 1.987; 1800: 1.960; 2700: 1.968;
+  3240: 1.979; 3600: 1.985; 5400: 2.026; hourly mean only: 2.116.
+  W = 1800 beats W = 3240 on 86 of 96 days (mean difference 0.018, sd 0.015).
+  Option 4 gives 1.957, a negligible gain for a second feature block.
+  This is a smoothed-persistence proxy, not the MLP.
+
+Decision: W = 1800 s.
 
 ***
 ## A-999 — <Short name>

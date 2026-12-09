@@ -22,6 +22,7 @@ Source: A1 `ASSUMPTIONS.md` §3, "Trap cases (expected behaviour, written before
 | T-26 | One responder in two teams | not yet tested | — |
 | T-27 | Model after save and load | not yet tested | — |
 | T-28 | No recent incidents at the start of the day | not yet tested | — |
+| T-29 | Forecast window at the end of the day | not yet tested | — |
 
 ***
 ## T-01 — No capable responder
@@ -200,7 +201,7 @@ Date: 2026-12-07
 
 Who: Daniil Sukhovii
 
-Context: A-21, A-22. Verifies that the command is actually used and that time is counted
+Context: A-21, A-22. Verifies that the team is actually used and that time is counted
   from the arrival of the last one.
 
 In/Precondition: incident requiring Medical emergency AND Rescue; R5 and R10 are occupied until t = 2000; on duty
@@ -213,7 +214,7 @@ Out/Postcondition: a pair is assigned; service begins upon the arrival of the la
   are occupied until the end of service.
 
 ***
-## T-22 — “Available,” but not in the change set at t = 0
+## T-22 — “Available,” but not in the shift at t = 0
 
 Date: 2026-12-07
 
@@ -243,11 +244,11 @@ In/Precondition: the shift ends at 7,200; departure at 7,000; work continues unt
 Where/Section: <test after SPEC_A2>
 
 Out/Postcondition: work ends at 8,000 (overtime, 800 seconds in the statistics); from 8,000
-  to 10,800, no responder is assigned; at 10,800, the responder is at start_location.
+  to 10,800, this responder is not assigned; at 10,800, the responder is at start_location.
   With the strict flag (A-23, option 2), this departure is not permitted.
 
 ***
-## T-24 — An Incident Between the Tiks
+## T-24 — An Incident Between the ticks
 
 Date: 2026-12-07
 
@@ -313,20 +314,38 @@ Out/Postcondition: the predictions and plan.json are byte-for-byte identical bef
   loading.
 
 ***
-## T-28 — No recent incidents reported at the start of the day
+## T-28 — No recent incidents at the start of the day
 
-Date: 2026-12-07
+Date: 2026-12-08
 
 Who: Daniil Sukhovii
 
-Context: A-26. The data for the last 30–60 minutes are empty; the first incident of the day occurs at 0–674 s (R4).
+Context: A-26, A-34. The feature window is cut off for t < W; the first incident
+  of the day comes at 0–674 s (R4).
 
-In/Precondition: t = 0…600, no released incidents.
+In/Precondition: t = 0 … 600, no released incidents.
 
 Where/Section: <test after SPEC_A2>
 
-Out/Postcondition: The forecast exists and is equal to the hourly average; no divisions by zero or NaN.
+Out/Postcondition: for t < W the forecast equals m_z(h(t)) exactly; from t = W
+  it is the MLP output; no division by zero, no NaN. Grid samples with t < W
+  are in the training set and are not counted in the forecast evaluation.
 
+***
+## T-29 — Forecast window at the end of the day
+
+Date: 2026-12-08
+
+Who: Daniil Sukhovii
+
+Context: A-33.
+
+In/Precondition: a training day; prediction time t = 42 600.
+
+Where/Section: <test after SPEC_A2>
+
+Out/Postcondition: the target uses incidents with timestamp in [42 600, 43 200)
+  only; if there are none, the sample is skipped and counted; no NaN.
 ***
 ## T-999 — <Short name>
 
