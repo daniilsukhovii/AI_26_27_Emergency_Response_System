@@ -82,10 +82,10 @@ def simulate_schedule(p: AllocationProblem, assignment: Mapping[str, str]
     """For a (partial) mapping incident->responder returns incident -> (departure, arrival) in s,
     or None if some chained leg is unreachable. Per responder the assigned incidents are served in
     order_key order (OQ-4), §6.7."""
-    sched = simulate_team_schedule(p, {iid: (rid,) for iid, rid in assignment.items()})
+    sched = _schedule(p, {iid: (rid,) for iid, rid in assignment.items()})
     if sched is None:
         return None
-    return {iid: (tt.departure, tt.service_start) for iid, tt in sched.items()}
+    return {iid: (v[0], v[2]) for iid, v in sched.items()}
 
 
 def schedule_cost(p: AllocationProblem, assignment: Mapping[str, str]) -> CostTuple | None:
@@ -245,8 +245,29 @@ def simulate_team_schedule(p: AllocationProblem, assignment: Mapping[str, Team]
     Complexity: O(k log k) for k assigned incidents (plus travel lookups)
     References: SPEC_A2 §5.2, §3.2, §3.4; SPEC §6.7; A-22, A-23, A-25, OQ-04, OQ-07, OQ-37, OQ-38
     """
-    incidents = {i.id: i for i in p.incidents}
-    responders = {r.id: r for r in p.responders}
+    sched = _schedule(p, assignment)
+    if sched is None:
+        return None
+    return {iid: TeamTimes(departure=d, arrivals=arr, service_start=st, finish=fin)
+            for iid, (d, arr, st, fin) in sched.items()}
+
+
+def _problem_index(p: AllocationProblem) -> tuple[dict, dict, dict]:
+    """Per-problem lookup tables (incident by id, order_key by id, responder by id), cached on
+    the frozen problem object (ENG: the CSP kernels call the schedule very often; the cache is
+    not a dataclass field, so equality and repr are unchanged)."""
+    cache = p.__dict__.get("_erp_index")
+    if cache is None:
+        cache = ({i.id: i for i in p.incidents}, {i.id: order_key(i) for i in p.incidents},
+                 {r.id: r for r in p.responders})
+        object.__setattr__(p, "_erp_index", cache)
+    return cache
+
+
+def _schedule(p: AllocationProblem, assignment: Mapping[str, Team]
+              ) -> dict[str, tuple[float, dict[str, float], float, float]] | None:
+    """simulate_team_schedule without the TeamTimes objects: iid -> (d, arrivals, S, F)."""
+    incidents, okey, responders = _problem_index(p)
     for iid, team in assignment.items():
         if iid not in incidents:
             raise KeyError(f"unknown incident {iid}")
@@ -264,41 +285,62 @@ def simulate_team_schedule(p: AllocationProblem, assignment: Mapping[str, Team]
                 pos[m] = r.position
                 prev[m] = r.duty_index
     strict = p.duty_rule == "strict"
-    out: dict[str, TeamTimes] = {}
-    for iid in sorted(assignment, key=lambda k: order_key(incidents[k])):
+    mode = p.after_job
+    travel = p.travel
+    day_end = p.day_end
+    out: dict[str, tuple[float, dict[str, float], float, float]] = {}
+    for iid in sorted(assignment, key=okey.__getitem__):
         inc = incidents[iid]
         team = assignment[iid]
-        snaps = [responders[m] for m in team]
         x = inc.timestamp
         for m in team:
             x = max(x, tau[m])
-        work_end = (_work_end_fn(snaps, [pos[m] for m in team], [prev[m] for m in team], inc,
-                                 p.travel) if strict else None)
-        d = earliest_common_departure([r.duty for r in snaps], x, p.day_end, work_end)
+        snaps = [responders[m] for m in team]
+        d: float | None
+        if not strict and len(snaps) == 1:            # inline earliest_departure (shifts.py), one member
+            duty = snaps[0].duty
+            if duty is None:
+                d = x if x < day_end else None
+            else:
+                d = None
+                for s_, e_ in duty:
+                    if x < e_:
+                        cand = x if s_ <= x else s_
+                        d = cand if cand < day_end else None
+                        break
+        else:
+            work_end = (_work_end_fn(snaps, [pos[m] for m in team], [prev[m] for m in team], inc,
+                                     travel) if strict else None)
+            d = earliest_common_departure([r.duty for r in snaps], x, day_end, work_end)
         if d is None:
             return None
         arrivals: dict[str, float] = {}
         for r in snaps:
-            leg = p.travel(planning_position(r, pos[r.id], prev[r.id], d), inc.location)
-            if math.isinf(leg):
+            start = pos[r.id]
+            if r.duty is not None:                    # position rule (planning_position)
+                j = prev[r.id]
+                if j is None or d >= r.duty[j][1]:
+                    start = r.start_location
+            leg = travel(start, inc.location)
+            if leg == math.inf:
                 return None
             arrivals[r.id] = d + leg
         service_start = max(arrivals.values())
         finish = service_start + inc.time_required
         for r in snaps:
             m = r.id
-            if p.after_job == "on-site":
+            if mode == "on-site":
                 tau[m], pos[m] = finish, inc.location
             else:
-                dest = r.start_location if p.after_job == "return" else p.move_target.get(m, inc.location)
-                back = p.travel(inc.location, dest)
-                if math.isinf(back):                  # OQ-07: stays at the incident location
+                dest = r.start_location if mode == "return" else p.move_target.get(m, inc.location)
+                back = travel(inc.location, dest)
+                if back == math.inf:                  # OQ-07: stays at the incident location
                     tau[m], pos[m] = finish, inc.location
                 else:
                     tau[m], pos[m] = finish + back, dest
-            prev[m] = duty_interval(r.duty, d)
-        out[iid] = TeamTimes(departure=d, arrivals=arrivals, service_start=service_start,
-                             finish=finish)
+            if r.duty is not None:
+                prev[m] = duty_interval(r.duty, d)
+        out[iid] = (d, arrivals, service_start, finish)
     return out
 
 
@@ -318,15 +360,15 @@ def team_schedule_cost(p: AllocationProblem, assignment: Mapping[str, Team]) -> 
         teams it equals schedule_cost with r -> (r,).
     References: SPEC_A2 §5.3; SPEC §6.7; A-11, A-22, OQ-46, T-TC8
     """
-    sched = simulate_team_schedule(p, assignment)
+    sched = _schedule(p, assignment)
     if sched is None:
         return None
-    incidents = {i.id: i for i in p.incidents}
+    incidents = _problem_index(p)[0]
     crit = high = medlow = 0
     total = 0.0
     for iid in sorted(sched, key=natural_key):   # fixed summation order -> deterministic float
         inc = incidents[iid]
-        arr = sched[iid].service_start
+        arr = sched[iid][2]
         if arr > inc.deadline + EPS:
             if inc.priority == "Critical":
                 crit += 1

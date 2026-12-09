@@ -2,8 +2,10 @@
 tests/fixtures.py stays unchanged (SPEC_A2 §1.3)."""
 from __future__ import annotations
 
+import csv
 import math
 import random
+from pathlib import Path
 
 from erp.allocation import compute_team_domains
 from erp.model import AllocationProblem, ResponderSnapshot, natural_key, order_key
@@ -82,3 +84,92 @@ def random_team_problem(seed: int, n_incidents: int | None = None, n_responders:
     finite = {k: v for k, v in matrix.items() if math.isfinite(v) and k[0] != k[1]}
     return team_problem(incidents, responders, finite, now=now,
                         after_job=rng.choice(["on-site", "return"]))
+
+
+# ------------------------------------------------------------------ A2 scenario folders (pipeline)
+
+GENERATED = Path(__file__).resolve().parent.parent / "data" / "generated"
+EVAL_DAY0 = GENERATED / "s73_eval_x1.0" / "Scenario1"          # seed 73, evaluation, day 0
+
+
+def write_shifts(directory: Path, rows) -> None:
+    with (directory / "shifts.csv").open("w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh, lineterminator="\n")
+        w.writerow(["responder_id", "shift_start", "shift_end"])
+        w.writerows(rows)
+
+
+def write_a2_scenario(directory: Path, nodes, roads, responders, incidents, shifts) -> Path:
+    """The 7 A1 files plus shifts.csv (A2 profile)."""
+    from tests.fixtures import write_scenario
+    d = write_scenario(directory, nodes, roads, responders, incidents)
+    write_shifts(d, shifts)
+    return d
+
+
+def ts_graph():
+    """Roads whose distance / speed equal the travel times of SPEC_A2 §10.3 (speed 10 m/s);
+    all nodes at (0, 0), so the A* heuristic is 0."""
+    from tests.fixtures import node, road
+    nodes = [node(n, 0, 0) for n in ("A", "B", "C", "D", "X", "Y")]
+    roads = [road(u, v, 10.0 * t) for (u, v), t in TS_MATRIX.items()]
+    return nodes, roads
+
+
+def pipeline_cfg(**kw):
+    """SPEC_A2 §10: numeric pipeline fixtures use use_bayes = use_hmm = False (weight = distance / speed)."""
+    from erp.config import Config
+    return Config(use_bayes=False, use_hmm=False, **kw)
+
+
+def run_day(d: Path, cfg=None, planner: str = "greedy", spy=None, source=None):
+    """Load a scenario folder and run simulate_day with CSV replay (harness: reads incidents.csv).
+    planner: "greedy" (team greedy, infra only) or "csp" (team CSP, STUDENT kernels)."""
+    from erp.afterjob import policy_for
+    from erp.csp_team import team_csp_planner
+    from erp.greedy import greedy_team_planner
+    from erp.io_load import load_scenario
+    from erp.replay import CsvReplaySource
+    from erp.roadnet import build_network
+    from erp.simulate import simulate_day
+    from tests.fixtures import reference_router
+    cfg = cfg or pipeline_cfg()
+    s = load_scenario(d)
+    net = build_network(s, cfg)
+    pl = greedy_team_planner(cfg) if planner == "greedy" else team_csp_planner(cfg)
+    if spy is not None:
+        pl = spy(pl)
+    src = source if source is not None else CsvReplaySource(s.incidents)
+    res = simulate_day(s, net, cfg, pl, reference_router(net), src, policy_for(cfg.after_job))
+    return s, net, res
+
+
+class PlannerSpy:
+    """Records every AllocationProblem; forwards attributes of the inner planner."""
+
+    def __init__(self, inner):
+        self.inner = inner
+        self.problems = []
+
+    def __call__(self, p):
+        self.problems.append(p)
+        return self.inner(p)
+
+    def __getattr__(self, name):
+        return getattr(self.inner, name)
+
+
+class SourceSpy:
+    """Records (t, released ids) of every release_until call."""
+
+    def __init__(self, inner):
+        self.inner = inner
+        self.calls = []
+
+    def release_until(self, t):
+        out = self.inner.release_until(t)
+        self.calls.append((t, [(i.id, i.timestamp) for i in out]))
+        return out
+
+    def next_timestamp_after(self, t):
+        return self.inner.next_timestamp_after(t)

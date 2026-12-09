@@ -14,12 +14,12 @@ Source: A1 `ASSUMPTIONS.md` §3, "Trap cases (expected behaviour, written before
 | T-08 | Fractional seconds | tested (2 test functions) | [T 8] / trap 8 |
 | T-09 | New incident while a responder is driving | tested (2 test functions) | [T 9] / trap 9 |
 | T-10 | Node with all outgoing roads removed | tested (2 test functions) | [T 10] / trap 10 |
-| T-21 | Two-skill incident, both single coverers busy | not yet tested | — |
-| T-22 | "Available" but off duty at t = 0 | not yet tested | — |
-| T-23 | Job that runs past the end of a shift | not yet tested | — |
-| T-24 | Incident released between ticks | not yet tested | — |
-| T-25 | Queue at 43 200 s | not yet tested | — |
-| T-26 | One responder in two teams | not yet tested | — |
+| T-21 | Two-skill incident, both single coverers busy | planner side tested (1 test function × greedy / team CSP, tests/test_traps_a2.py); validator side pending | — |
+| T-22 | "Available" but off duty at t = 0 | planner side tested (1 test function × greedy / team CSP, tests/test_traps_a2.py); validator side pending | — |
+| T-23 | Job that runs past the end of a shift | planner side tested (2 test functions × greedy / team CSP, tests/test_traps_a2.py); validator side pending | — |
+| T-24 | Incident released between ticks | planner side tested (2 test functions × greedy / team CSP, tests/test_traps_a2.py); validator side pending | — |
+| T-25 | Queue at 43 200 s | planner side tested (1 test function × greedy / team CSP, tests/test_traps_a2.py); validator side pending | — |
+| T-26 | One responder in two teams | planner side tested (1 test function × greedy / team CSP, tests/test_traps_a2.py); validator side pending | — |
 | T-27 | Model after save and load | not yet tested | — |
 | T-28 | No recent incidents at the start of the day | not yet tested | — |
 | T-29 | Forecast window at the end of the day | not yet tested | — |
