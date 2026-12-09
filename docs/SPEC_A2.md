@@ -1,11 +1,9 @@
 # SPEC_A2: Assignment 2 delta (multiple skills, shifts, incident releases, learned zone forecast)
 
 Status: draft written by Claude Code (claude-opus-5-5) from `dev_notes/prompts/A2/02_spec_a2.md`
-(2026-12-09). Open questions OQ-34 … OQ-46 (§12): the student **accepted the proposals** of OQ-34, OQ-35, OQ-37, OQ-38, OQ-39, OQ-41, OQ-42, OQ-43, OQ-45, OQ-46;
-these rules are binding. OQ-36, OQ-40 and OQ-44 are still **PENDING — student**: where a rule
-depends on one of them, this spec gives a **Proposal**. A proposal is not a decision: code that
-depends on it is written only after the student has answered, and if the answer differs from the
-proposal, this spec is updated first.
+(2026-12-09). Open questions OQ-34 … OQ-46 (§12): the student answered all of them (OQ-36 and
+OQ-40 with changes, OQ-44 with ablation 7 only if time permits, the others as proposed); these rules
+are binding. A later change to an answer updates this spec first.
 
 Sources (nothing else is normative): **[A2 §x]** = `docs/assignments/Assignment2.pdf` (has
 priority); **[A1 §x]** = `docs/assignments/Assignment1.pdf`; **SPEC §x** = `docs/SPEC.md` (frozen
@@ -41,7 +39,7 @@ exists:
 
 | Profile | Inputs | Duty roster | Skills per incident |
 |---|---|---|---|
-| A1 profile | `data/Scenarios/Scenario1-3` (7 files, no `shifts.csv`) | every responder on duty all day, `D(r) = ((0, H),)` (A-32) | 1 (parsed as a one-element set, §2.2) |
+| A1 profile | `data/Scenarios/Scenario1-3` (7 files, no `shifts.csv`) | every responder on duty all day, `D(r) = ((0, H),)`; H is not a shift end: no shift-boundary events, no A-36 drive, no overtime (A-32, OQ-36 c) | 1 (parsed as a one-element set, §2.2) |
 | A2 profile | a generated day folder (8 files) or the generator source (§2.4) | `shifts.csv` (§2.1) | 1 or 2 (R4) |
 
 Decided in A-32: both kernel modes (the default team kernels and `--a1-kernels`) run on the A1
@@ -58,7 +56,7 @@ of the day (A-23 … A-25) apply in both modes. Why this can hold:
   the same order, and the team kernels break ties the same way as the A1 kernels (§5.4). The
   regression test is T-A1REG (§10.14).
 
-**Conflict (OQ-36, PENDING).** Some A2 rules that A-32 applies to "both modes" would change A1
+**Conflict (OQ-36, answered).** Some A2 rules that A-32 applies to "both modes" would change A1
 outputs:
 
 * **A-24 tick.** Δ = 15 s releases an incident at the first tick ≥ its timestamp. A1 timestamps
@@ -70,11 +68,12 @@ outputs:
   `start_location` drives back. The "final positions" used by E501 / W502 (SPEC §7.1, OQ-06)
   would then change.
 
-**Proposal (OQ-36):** in the A1 profile: (a) decision times follow the A1 rule (A-24 option 2,
-replayed from the CSV, §2.5); (b) `statistics.txt` has no A2 block, and `Config.describe()` is
-unchanged, because A2 settings are printed by a separate `describe_a2()` line that only the A2
-profile writes; (c) E501 / W502 use the positions at the end of the last job, before the A-36
-drive. Every other A2 rule applies unchanged.
+**Decision (OQ-36; A-32 updated: "both modes" = both kernel modes):** in the A1 profile: (a)
+decision times follow the A1 rule (A-24 option 2, replayed from the CSV, §2.5); (b)
+`statistics.txt` has no A2 block, and `Config.describe()` is unchanged, because A2 settings are
+printed by a separate `describe_a2()` line that only the A2 profile writes; (c) there is no shift
+end, so A-36 does not apply: no drive back and no overtime, and E501 / W502 use the final positions
+as in A1. Every other A2 rule applies unchanged.
 
 ### 0.3 Conventions (Extends SPEC §0)
 
@@ -217,7 +216,7 @@ Errors raise `InputError(code, msg)` (exit code 2); warnings are collected.
 | I014 | error | `shifts.csv` names a `responder_id` that is not in `responders.csv` |
 | I015 | error | `shift_start` or `shift_end` not finite, negative, or `shift_start ≥ shift_end` |
 | I016 | error | two intervals of one responder overlap (`s_{j+1} < e_j`) |
-| I017 | warning | two intervals of one responder touch (`s_{j+1} = e_j`); they are merged into one interval (ENG, no such case in the city, R3; see OQ-40 c) |
+| I017 | warning | two intervals of one responder touch (`s_{j+1} = e_j`); they are merged into one interval (ENG, no such case in the city, R3; OQ-40 c, accepted) |
 | I018 | warning | `shifts.csv` exists but a responder has no row: it is never on duty |
 | I019 | warning | an interval ends after `H` or starts at or after `H`; duty at or after H is ignored, because no dispatch happens after H (A-25) |
 | I020 | error | `required_capability` is empty after splitting (e.g. `""` or `";"`) |
@@ -421,10 +420,10 @@ earliest_common_departure(T, x):        # teams depart together (OQ-37 (c))
 ```
 
 **Strict duty rule** (`--duty-rule strict`, A-23 option 2, a flag): a departure at d is allowed
-only if, for every member m, the service finish F satisfies `F ≤ e_{duty_interval(m, d)} + EPS`. If
-not, x is moved to the next `s_j` of the member that fails, and the search starts again. Whether
-"work completed" includes the A-36 drive back is not stated in the sources (**OQ-40 b**; proposal:
-service finish only, as the wording of A-23 option 2 says).
+only if, for every member m, `F + T(loc(i), start_location(m)) ≤ e_{duty_interval(m, d)} + EPS`,
+where F is the service finish. The drive back is part of the work (A-36, **OQ-40 b**); the drive
+term is 0 if there is no route back, and in the A1 profile, where A-36 does not apply (OQ-36 c). If
+not, x is moved to the next `s_j` of the member that fails, and the search starts again.
 
 **Position at departure (A-23 a, A-36).** Let j' be the duty interval of the responder's previous
 departure (none for the first departure), and P its position after the previous job and its
@@ -445,12 +444,12 @@ rule never triggers, so A1 positions are unchanged.
 | service end | F | member off duty at F (overtime job, A-23 option 1) | `driving_back` to `start_location` (A-36), in every mode |
 | move end | arrival at destination | on duty | `moving → idle` at destination |
 | move end | arrival at destination | off duty (shift ended during the move) | if destination ≠ `start_location`: `driving_back` from the destination (A-36: "a move in progress at shift_end is finished first"); else `idle` |
-| shift end | `e_j` | idle, position ≠ `start_location` | `driving_back` starts at `e_j` (A-36) |
+| shift end | `e_j` (A2 profile only, OQ-36 c) | idle, position ≠ `start_location` | `driving_back` starts at `e_j` (A-36) |
 | shift end | `e_j` | busy | nothing now; A-36 applies when the job or move ends |
 | drive-back end | arrival at `start_location` | — | `idle` (off duty) |
 | no route back | at a service end, move end or shift end | A* finds no route to `start_location` | stays where it is, `idle`, warning in the event log (OQ-07); A-23 a places it at `start_location` at its next shift start |
 | shift start | `s_j` | idle | position := `start_location` (A-23 a) (a no-op after a completed drive back) |
-| shift start | `s_j` | still busy with a job of an earlier shift | not stated in the sources (**OQ-40 a**). **Proposal:** the job is not interrupted (T-09); when it ends the responder is on duty, so the after-job rule of the mode applies (not A-36) |
+| shift start | `s_j` | still busy with a job of an earlier shift | not stated in the sources (**OQ-40 a**, accepted). **Decision:** the job is not interrupted (T-09); when it ends the responder is on duty, so the after-job rule of the mode applies (not A-36) |
 | day end | H | — | no dispatch at or after H (A-25); jobs, moves and drives in progress are finished; incidents still pending become "unhandled (end of day)" |
 
 ### 3.4 After-job rules per mode (Extends SPEC §5.11; A-02, D-01, A-31, A-36)
@@ -470,7 +469,7 @@ The destination in forecast mode is chosen **at F**, with the incidents released
 `release_until(F)` at F in forecast mode (§4). In on-site and return modes the destination does not
 depend on released data.
 
-### 3.5 Overtime (A-36)
+### 3.5 Overtime (A-36; A2 profile only, OQ-36 c)
 
 For shift j = `[s_j, e_j)` of responder r:
 
@@ -501,7 +500,7 @@ into `(r,)` (ENG, in `simulate.py`, so `csp.py` stays unchanged).
 
 **Decision times (A-24 option 1).** The union of:
 (i) ticks `kΔ` with `0 ≤ kΔ < H`, Δ = `cfg.tick` = 15 s;
-(ii) every `shift_start` and `shift_end` of any responder;
+(ii) every `shift_start` and `shift_end` of any responder (A2 profile; none in the A1 profile, OQ-36 c);
 (iii) every time a responder becomes idle (end of `initial_busy`, end of on-site service, move end,
 drive-back end);
 (iv) in forecast mode: every service end F (only for the after-job decision);
@@ -561,7 +560,7 @@ incidents; each job, move and drive ends at a finite time. After H no new jobs s
 * **Hard constraints:**
   C1 coverage + minimality (unary, in the domain);
   C2 reachability (unary, in the domain) and chained reachability (the schedule returns None);
-  C3 duty: departure only on duty (A-23 option 1; with `strict`, also finish within the interval)
+  C3 duty: departure only on duty (A-23 option 1; with `strict`, also finish plus the drive back within the interval, OQ-40 b)
   and before H (A-25). Built into the schedule: the departure moves to the next duty time, and the
   schedule is None if there is none;
   C4 no overlapping work: a responder serves its incidents one after another in `order_key` order
@@ -1023,10 +1022,10 @@ the router or the source (§1.4); shortest paths come from its own `dijkstra_all
 | E301 | **(changed rule)** `path[0]` ≠ the position of §7.1 (2) | A-23 a, A-36 |
 | E404 | **(changed rule)** `time < free − EPS`, where free includes waiting for the partner, the after-job move of the mode and A-36 drives | A-22, A-31, A-36 |
 | E405 | departure while off duty: `time` is in no interval of `D(r)` | A-23 c, T-22 |
-| E406 | only with `--duty-rule strict`: service finish F > end of the duty interval of the departure + EPS | A-23 option 2, T-23 |
+| E406 | only with `--duty-rule strict`: F + T(loc, start_location) > end of the duty interval of the departure + EPS (drive term 0 if there is no route back or in the A1 profile) | A-23 option 2, OQ-40 b, A-36, T-23 |
 | E407 | `time ≥ H` (no dispatch after the end of the day) | A-25, T-25 |
 | E408 | (OQ-37 (c), accepted) the entries of one team have different `time` values | OQ-37 |
-| E501 | **(OQ-35, accepted)** A-25 makes "absent although reachable" legal at the end of the day. A1 profile: unchanged (with OQ-36 c). A2 profile: never raised; an absent incident gets W501, W502 or W503 instead | A-25, OQ-06 |
+| E501 | **(OQ-35, accepted)** A-25 makes "absent although reachable" legal at the end of the day. A1 profile: unchanged (no A-36 drive, OQ-36 c). A2 profile: never raised; an absent incident gets W501, W502 or W503 instead | A-25, OQ-06 |
 
 ### 7.3 Warnings (Extends SPEC §7.2)
 
@@ -1151,7 +1150,7 @@ Per day and system, from `metrics.json`:
 
 ### 9.4 How trade-offs are shown
 
-The statistical method is not fixed by A-29 (**OQ-44**). **Proposal:**
+The statistical method is not fixed by A-29 (**OQ-44**, accepted). **Decision:**
 
 * Paired by day: for each metric and pair (L − B), the 30 per-day differences; mean, standard
   deviation, 95 % confidence interval `mean ± t_{29, 0.975} · sd / √30` (t = 2.045), and the number
@@ -1169,9 +1168,10 @@ The statistical method is not fixed by A-29 (**OQ-44**). **Proposal:**
 Named in the A-entries: (1) `--event-timing incident` vs tick (A-24 option 2, measures the release
 delay; CSV replay, OQ-39); (2) `--duty-rule strict` (A-23 option 2); (3) `--a1-kernels` vs team
 kernels (A-21 vs A-12, through A-32); (4) `--forecast-skill-weight none` (A-31 option 2 a).
-**Proposal (OQ-44):** in addition, (5) `--forecaster hourly` and (6) `--forecaster persistence` in
+**Decision (OQ-44):** in addition, (5) `--forecaster hourly` and (6) `--forecaster persistence` in
 the after-job decision (does the MLP add anything over the simple forecasts in the decision, not only
-in CE?), and (7) `--planner greedy` (team greedy, §5.6). Each ablation changes one setting of
+in CE?). Ablations 1–6 are run. (7) `--planner greedy` (team greedy, §5.6) is run **only if time
+permits**; the flag itself exists anyway (§5.6, OQ-45). Each ablation changes one setting of
 L-forecast or B-onsite and runs on the 30 evaluation days at scale 1.0.
 
 ### 9.6 Commands to reproduce
@@ -1412,7 +1412,7 @@ input arrays; 200 SGD steps on a fixed batch lower the loss.
 
 **T-A1REG:** for S1–S3, `statistics.txt` with the default team kernels and with `--a1-kernels`
 equals `results/ScenarioK/statistics.txt` byte for byte;
-`sensitivity.py` reproduces `results/sensitivity.md`. Depends on OQ-36. Every A1 test passes
+`sensitivity.py` reproduces `results/sensitivity.md`. Follows OQ-36 (answered). Every A1 test passes
 unchanged (apart from OQ-34 / OQ-35).
 
 ---
@@ -1448,15 +1448,15 @@ unchanged (apart from OQ-34 / OQ-35).
 |---|---|---|---|---|
 | OQ-34 | Which validator codes replace E204 for teams (open part of OQ-25)? | E204 narrowed to an exact duplicate pair; E205 > 2 entries; E206 union does not cover; E207 not minimal | accepted | §7.2 |
 | OQ-35 | What happens to E501 when A-25 leaves reachable incidents unhandled at the end of the day? | A2 profile: no E501; W501 / W502 / W503 instead; A1 profile unchanged | accepted | §7.2, §7.3 |
-| OQ-36 | A-32 asks for byte-identical A1 results, but the A-24 tick, the A2 output lines and the A-36 drive at H change them. Which A2 rules are switched off in the A1 profile? | A1 event timing (CSV), no A2 block / unchanged `describe()`, E501 / W502 positions before the A-36 drive | PENDING — student | §0.2, §10.14 |
+| OQ-36 | A-32 asks for byte-identical A1 results, but the A-24 tick, the A2 output lines and the A-36 drive at H change them. Which A2 rules are switched off in the A1 profile? | A1 event timing (CSV), no A2 block / unchanged `describe()`, E501 / W502 positions before the A-36 drive | accepted (a), (b); (c) changed: no A-36 drive in the A1 profile; A-32 updated | §0.2, §10.14 |
 | OQ-37 | When does each member of a team depart, and when is the team committed? | (c) common departure, commit when all members are on duty and idle | accepted | §5.2, §5.7, E408 |
 | OQ-38 | Which destination does the planner assume for a forecast move that has not started yet? | `s*(r, now)` with the forecast at planning time | accepted | §5.2, §6.7 |
 | OQ-39 | How is the A-24 option 2 ablation run, given that the generator does not expose the next timestamp? | CSV replay only (`next_timestamp_after`, a clock oracle) | accepted | §2.4, §2.5, §9.5 |
-| OQ-40 | Duty edge cases: (a) a job still running at the next shift start; (b) does "work completed" under the strict flag include the A-36 drive; (c) touching intervals | (a) not interrupted, after-job rule of the mode; (b) service finish only; (c) merged with a warning | PENDING — student | §3.2, §3.3, I017 |
+| OQ-40 | Duty edge cases: (a) a job still running at the next shift start; (b) does "work completed" under the strict flag include the A-36 drive; (c) touching intervals | (a) not interrupted, after-job rule of the mode; (b) service finish only; (c) merged with a warning | (a), (c) accepted; (b) changed: the drive back is included (A-36) | §3.2, §3.3, I017, E406 |
 | OQ-41 | Which features does the MLP use? | 32 inputs: recent zone shares, recent volume, hourly mean, clock hour, half-hour flag | accepted | §6.4 |
 | OQ-42 | Architecture and training settings (activation, n_h, η, batch, epochs, init, seed, selection)? | tanh; grid n_h × η on the validation days; B = 64; ≤ 60 epochs, early stopping; N(0, 1/fan_in); init_seed 0 | accepted | §6.5, §6.6 |
 | OQ-43 | How is the persistence forecast defined so that its CE is finite? | `(c + κ m(h)) / (N + κ)`, κ chosen on the validation days | accepted | §6.10 |
-| OQ-44 | Which extra ablations, and which statistical comparison? | paired per-day differences with a 95 % t-interval and win counts; ablations 5–7 of §9.5 | PENDING — student | §9.4, §9.5 |
+| OQ-44 | Which extra ablations, and which statistical comparison? | paired per-day differences with a 95 % t-interval and win counts; ablations 5–7 of §9.5 | accepted; ablations 1–6 run, 7 only if time permits | §9.4, §9.5 |
 | OQ-45 | How is the greedy planner adapted to teams? | §5.6: incumbent = earliest service start over all teams; comparison = all members free now, no reservations | accepted | §5.6 |
 | OQ-46 | Does the cost contain anything beyond A1's 4 components (overtime, team size)? | no: arrival := service start; overtime reported only; single responders win exact ties | accepted | §5.3 |
 

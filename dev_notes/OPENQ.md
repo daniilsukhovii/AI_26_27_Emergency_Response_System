@@ -36,7 +36,7 @@ Source: A1 `SPEC.md` §11 (now `docs/SPEC.md` §11). All questions resolved by t
 | OQ-41 | Feature vector of the MLP | Accepted: proposal (d = 32) | — |
 | OQ-42 | MLP architecture and training settings | Accepted: proposal | — |
 | OQ-43 | Persistence forecast | Accepted: proposal | — |
-| OQ-44 | Extra ablations and the statistical comparison | PENDING — student | — |
+| OQ-44 | Extra ablations and the statistical comparison | Accepted: statistics as proposed; ablations 1–6 run, 7 if time permits | — |
 | OQ-45 | Greedy planner for teams | Accepted: proposal | — |
 | OQ-46 | Cost for teams and overtime | Accepted: proposal (option 1) | — |
 
@@ -636,9 +636,9 @@ Answer: Accepted: proposal. q_z(t) = (c_z[t − W, t) + κ · m_z(h(t))) / (N[t 
 ***
 ## OQ-44 — Extra ablations and the statistical comparison
 
-Date: 2026-12-09
+Date: 2026-12-09; answer recorded 2026-12-09
 
-Who: Claude Code (claude-opus-5-5), SPEC_A2 draft (dev_notes/prompts/A2/02_spec_a2.md)
+Who: Claude Code (claude-opus-5-5), SPEC_A2 draft (dev_notes/prompts/A2/02_spec_a2.md); answer: Daniil Sukhovii.
 
 Context: A-28 fixes the baselines and A-29 the days and metrics. The A-entries name these
   ablations: A-24 option 2, the A-23 strict flag, `--a1-kernels` (A-32), A-31 option 2 a. Assignment 2
@@ -652,7 +652,13 @@ Context: A-28 fixes the baselines and A-29 the days and metrics. The A-entries n
 Question: Which ablations beyond those named in the A-entries are run, and which statistical comparison
   and presentation of trade-offs is used?
 
-Answer: PENDING — student
+Answer: Statistics: accepted as proposed (paired per-day differences over the 30
+    evaluation days: mean, sd, 95 % t-interval, number of days better; one table per scale with all
+    metrics side by side). Ablations, each on the 30 evaluation days at scale 1.0: run (1)
+    `--event-timing incident` (A-24 option 2, CSV replay), (2) `--duty-rule strict` (A-23 option 2),
+    (3) `--a1-kernels` (A-32), (4) `--forecast-skill-weight none` (A-31 option 2 a), (5)
+    `--forecaster hourly` and (6) `--forecaster persistence` in the after-job decision. (7)
+    `--planner greedy` (team greedy) only if time permits (SPEC_A2 §9.4, §9.5).
 
 ***
 ## OQ-45 — Greedy planner for teams
