@@ -4,7 +4,7 @@ Status: draft written by Claude Code (claude-opus-5-5) from `dev_notes/prompts/A
 (2026-12-09). Open questions OQ-34 … OQ-46 (§12): the student answered all of them (OQ-36 and
 OQ-40 with changes, OQ-44 with ablation 7 only if time permits, the others as proposed); these rules
 are binding. A later change to an answer updates this spec first. OQ-47 (added 2026-12-09 in a
-consistency check, D-23) is open.
+consistency check, D-23) is answered: option 3 (§4).
 
 Sources (nothing else is normative): **[A2 §x]** = `docs/assignments/Assignment2.pdf` (has
 priority); **[A1 §x]** = `docs/assignments/Assignment1.pdf`; **SPEC §x** = `docs/SPEC.md` (frozen
@@ -31,7 +31,9 @@ choice that does not change the problem semantics. Text that a source does not c
    an OQ-entry is opened.
 3. The A1 `# STUDENT:` functions (`bayes.py`, `hmm.py`, `search.py`, `csp.py`) and their tests are
    not changed (A-32, [C]). New `# STUDENT:` functions (§5.4, §6.9) get signatures and docstrings
-   here, but no bodies.
+   here, but no bodies. The docstring text in this spec is the **content**; the form of every
+   docstring in the code follows the template in `CLAUDE.md` (D-24): Contract, Invariants, Hints,
+   no Pseudocode field.
 
 ### 0.2 Profiles: what happens to the A1 inputs
 
@@ -118,9 +120,10 @@ tag `a2-baseline` (A-28). Milestone **M2** = learning component, written only af
 | `src/erp/csp_team.py` | — | **new (M1)** | STUDENT team kernels (§5.4) + `TeamCSPPlanner` infra; the default planner | A-21, A-22, A-32 |
 | `src/erp/greedy.py` | greedy baseline + CSP incumbent | changed (M1) | New `greedy_team_assignment` (incumbent of the team CSP) and `greedy_team_planner` (comparison); the A1 functions stay for `--a1-kernels` | A-21, OQ-45 |
 | `src/erp/shifts.py` | — | **new (M1)** | Duty roster functions §3.2: `is_on_duty`, `duty_interval`, `earliest_departure`, `earliest_common_departure`, `shift_boundaries`, `overtime` | A-23, A-25, A-36 |
-| `src/erp/release.py` | — | **new (M1)** | **The only module that imports `incident_generator`** (A-30). `IncidentSource` protocol, `GeneratorSource`, `CsvReplaySource`, release guard (§2.4) | A-24, A-30, D-22 |
+| `src/erp/release.py` | — | **new (M1)** | **The only module that imports `incident_generator`** (A-30). `GeneratorSource` and its release guard (§2.4) | A-24, A-30, D-22 |
+| `src/erp/replay.py` | — | **new (M1)** | `IncidentSource` protocol and `CsvReplaySource` (§2.4); never imports `incident_generator`; `simulate.py` may import it | A-24, A-30, OQ-47 |
 | `src/erp/afterjob.py` | — (A1: inline in `simulate.py`) | **new (M1)** | After-job destination policies: `on-site`, `return`, `station(target_fn)`; the end-of-shift drive (A-36). M2 plugs the forecast in through `station` without editing this module | A-02, A-31, A-36 |
-| `src/erp/simulate.py` | event-driven rolling horizon | changed (M1) | Never reads `Scenario.incidents`: incidents come only from `source.release_until(t)`. Decision times of A-24; responder states of §3; team commits (§5.7); A-25 end of day; A-36 drives; unhandled reasons with "end of day" | A-22 … A-25, A-30, A-36, OQ-37 |
+| `src/erp/simulate.py` | event-driven rolling horizon | changed (M1) | New A2 loop `simulate_day`; `simulate` keeps the A1 signature as a thin wrapper (OQ-47, §4). `simulate_day` never reads `Scenario.incidents`: incidents come only from `source.release_until(t)`. Decision times of A-24; responder states of §3; team commits (§5.7); A-25 end of day; A-36 drives; unhandled reasons with "end of day" | A-22 … A-25, A-30, A-36, OQ-37 |
 | `src/erp/validate.py` | independent plan validator | changed (M1, M2 hook) | Team reconstruction (service start = last arrival); duty / day-end / decision-time checks; E204 replacement (OQ-34); E501 under A-25 (OQ-35); position rule A-23 a / A-36; forecast moves recomputed through an injected policy (M2) | A-21 … A-25, A-31, A-36, OQ-25 |
 | `src/erp/stats.py` | statistics from the validator timeline | changed (M1) | Statistics per incident, not per entry (A-22); 1-skill / 2-skill split; overtime; unhandled by reason; A1 profile output unchanged | A-22, A-29, A-36 |
 | `src/erp/output.py` | `plan.json` / `statistics.txt` writers | changed (M1) | Team column `R5+R10`; A2 details block (A2 profile only); `metrics.json` | A-22, A-29, A-32 |
@@ -137,7 +140,7 @@ tag `a2-baseline` (A-28). Milestone **M2** = learning component, written only af
 
 ```
 city files ─► load_static_inputs / load_scenario ─► compute_road_beliefs ─► build_network (unchanged)
-IncidentSource (release.py: GeneratorSource | CsvReplaySource)
+IncidentSource (release.py: GeneratorSource | replay.py: CsvReplaySource)
       │ release_until(t), only at decision times (§4)
       ▼
 simulate ─► at t: released incidents ─► pending ─► AllocationProblem (teams, duty) ─► planner (team CSP | A1 CSP | greedy)
@@ -149,15 +152,15 @@ plan.json ─► validate (independent reconstruction, §7) ─► timeline + ou
 
 ### 1.3 Build order and the baseline freeze (A-28)
 
-1. **M1:** `shifts.py`, `release.py`, `afterjob.py`, `csp_team.py` (infra and stubs; the student
+1. **M1:** `shifts.py`, `release.py`, `replay.py`, `afterjob.py`, `csp_team.py` (infra and stubs; the student
    writes the kernels), and the changes to `io_load`, `model`, `config`, `allocation`, `greedy`,
    `simulate`, `validate`, `stats`, `output`, `run.py`, plus `experiments/evaluate.py` (modes
    `on-site`, `return`). M1 tests pass: §10.1–§10.8; §10.9 rows T-21 … T-26; §10.12 L-AST1 …
    L-AST3, and L-DYN1 / L-DYN2 in `on-site` mode (without their forecaster parts); §10.13 the
    first item (same generator arguments); §10.14. Every A1 test passes, and no A1 test is changed,
    removed, skipped or weakened: under OQ-34 the A1 E204 test still holds (it copies a whole
-   entry), and under OQ-35 E501 is unchanged in the A1 profile. How the five A1 calls of
-   `simulate` with the A1 signature keep working is open (OQ-47, §4).
+   entry), and under OQ-35 E501 is unchanged in the A1 profile. The five A1 calls of `simulate`
+   with the A1 signature keep working through the A1 wrapper `simulate` (OQ-47, §4).
 2. The baseline evaluation (§9.6, steps 1–2) is run and its summaries are copied to
    `results/a2_baseline/`. The student sets the tag `a2-baseline`. No M2 module, no
    `--after-job forecast` and no training code exists at this commit.
@@ -173,7 +176,8 @@ plan.json ─► validate (independent reconstruction, §7) ─► timeline + ou
   `forecast`. In forecast mode the validator receives the after-job policy as a parameter (§7.1).
 * The planner and learner modules (`allocation`, `csp`, `csp_team`, `greedy`, `simulate`,
   `afterjob`, `zones`, `features`, `mlp`, `forecast`) never import `release`, `run` or
-  `experiments`. They receive incidents only as `Incident` objects.
+  `experiments`. They receive incidents only as `Incident` objects. `simulate` may import
+  `replay` (OQ-47).
 * Only `src/erp/release.py` imports `incident_generator` (§2.6).
 
 ---
@@ -234,7 +238,10 @@ Errors raise `InputError(code, msg)` (exit code 2); warnings are collected.
 | I026 | error | experiment scripts: a day folder lacks `shifts.csv`, or one of its fixed city files differs byte for byte from `data/a2_package/city/` (the city must be fixed across days, [A2 §2.2]) |
 | I027 | error | model directory (§6.8): a file is missing, or it does not match the city or config (node set, station set, feature dimension d, K = 9, W, H) |
 
-### 2.4 Release interface and incident sources (`src/erp/release.py`)
+### 2.4 Release interface and incident sources (`src/erp/release.py`, `src/erp/replay.py`)
+
+`GeneratorSource` lives in `src/erp/release.py`; `IncidentSource` and `CsvReplaySource` live in
+`src/erp/replay.py`, which never imports `incident_generator` (OQ-47).
 
 Interface of the hidden package, as public in [P-README] and R1: `IncidentGenerator(seed, split,
 day, demand_scale)` creates one day. `release_until(t)` returns `list[dict]` with the 7 CSV keys:
@@ -495,20 +502,23 @@ base at `e_j` also has overtime: the drive back starts at `e_j` (A-36 decision 1
 ## 4. Simulation loop (Overrides SPEC §5.11; A-03, A-22 … A-25, A-36)
 
 ```python
-def simulate(s: Scenario, net: RoadNetwork, cfg: Config, planner: TeamPlanner,
-             router: RouteCache, source: IncidentSource,
-             after_job: AfterJobPolicy) -> SimulationResult
+def simulate_day(s: Scenario, net: RoadNetwork, cfg: Config, planner: TeamPlanner,
+                 router: RouteCache, source: IncidentSource,
+                 after_job: AfterJobPolicy) -> SimulationResult
+
+def simulate(s: Scenario, net: RoadNetwork, cfg: Config, planner: Planner | TeamPlanner,
+             router: RouteCache) -> SimulationResult
 ```
 
-`simulate` never reads `s.incidents` (static test, §10.12). A1 planners (`csp_planner`,
-`greedy_planner`) return `incident → responder`; the wrapper `as_team_planner` turns each value r
-into `(r,)` (ENG, in `simulate.py`, so `csp.py` stays unchanged).
-
-**Open (OQ-47, PENDING — student).** Five A1 test calls use `simulate(s, net, cfg, planner, router)`
-with an A1 planner (`tests/test_simulate.py`, `tests/test_traps.py`). With the signature above,
-L-AST3 (`simulate.py` never reads `.incidents` of the scenario) and §1.4 (`simulate` never imports
-`release`, where `CsvReplaySource` lives), these calls fail unless the tests change, which §1.3
-forbids. Not stated in the sources; options in OQ-47.
+**Decision (OQ-47, option 3).** `simulate_day` is the A2 loop below. `simulate` keeps the A1
+signature, so the five A1 test calls (`tests/test_simulate.py`, `tests/test_traps.py`) stay
+unchanged. It only builds the defaults and calls `simulate_day`: `source =
+replay.CsvReplaySource(s.incidents)`, `after_job` = the policy of `cfg.after_job`, and an A1
+planner wrapped with `as_team_planner`. A1 planners (`csp_planner`, `greedy_planner`) return
+`incident → responder`; `as_team_planner` turns each value r into `(r,)` (ENG, in `simulate.py`,
+so `csp.py` stays unchanged). `run.py`, `experiments/evaluate.py` and the A2 tests call
+`simulate_day`. `simulate_day` and every function it calls never read `s.incidents`; the only read
+of `s.incidents` in `simulate.py` is in `simulate` (static test L-AST3, §10.12).
 
 **Decision times (A-24 option 1).** The union of:
 (i) ticks `kΔ` with `0 ≤ kΔ < H`, Δ = `cfg.tick` = 15 s;
@@ -644,6 +654,8 @@ optimised (A-23 allows overtime; A-29 lists it as a metric); one-member teams wi
 through the value order (§5.4).
 
 ### 5.4 Team CSP kernels (`src/erp/csp_team.py`, STUDENT; default planner, A-32)
+
+The docstrings below give the content; in the code they take the `CLAUDE.md` form (§0.1, D-24).
 
 The search is SPEC §5.9 with the value "responder" replaced by "team": backtracking, MRV, cost-based
 forward checking, branch-and-bound with the greedy incumbent (`greedy.greedy_team_assignment`).
@@ -931,6 +943,8 @@ checks I027 and returns `(MLPParams, Preprocessing, ModelConfig)`. Evaluation ou
 SHA-256 of the 6 files the loader reads.
 
 ### 6.9 Learning kernels (`src/erp/mlp.py`, STUDENT)
+
+The docstrings below give the content; in the code they take the `CLAUDE.md` form (§0.1, D-24).
 
 ```python
 @dataclass(frozen=True)
@@ -1235,7 +1249,7 @@ T-REL-EQ).
 
 Tolerances as SPEC §8 (times `abs=1e-3` s; learning-kernel values `abs=1e-6`). The A1 suite stays
 and must pass with no test changed (§1.3: OQ-34 and OQ-35 change no A1 test; the A1 calls of
-`simulate`: OQ-47). Tests of STUDENT
+`simulate` go through the A1 wrapper, OQ-47). Tests of STUDENT
 functions fail until the student writes the kernels; they are never weakened [C]. Numeric
 pipeline fixtures use `Config(use_bayes=False, use_hmm=False)`, so the edge weight is exactly
 `distance / speed` (T-W8).
@@ -1399,8 +1413,9 @@ input arrays; 200 SGD steps on a fixed batch lower the loss.
   import TEMPLATES` or `gen._incidents`, reports it.
 * **L-AST3:** in `allocation`, `csp`, `csp_team`, `greedy`, `simulate`, `afterjob`, `zones`,
   `features`, `mlp`, `forecast`: no import of `release`, `run` or `experiments`; no `arg` / `Name`
-  named `seed`, `split`, `day`, `demand_scale` or `splits`; `simulate.py` never reads `.incidents`
-  of the scenario and calls only `release_until` / `next_timestamp_after` on the source.
+  named `seed`, `split`, `day`, `demand_scale` or `splits`; in `simulate.py` the only read of
+  `.incidents` of the scenario is in the A1 wrapper `simulate` (OQ-47), never in `simulate_day` or a
+  function it calls; `simulate_day` calls only `release_until` / `next_timestamp_after` on the source.
 * **L-DYN1 (no incident with timestamp > t is used at t):** a spy wraps the source, the planner and
   the forecaster on one generated day in forecast mode: every released incident has timestamp ≤ the
   call time and is released once; every `AllocationProblem` has incidents with timestamp ≤ now;
@@ -1472,7 +1487,7 @@ unchanged (§1.3).
 | OQ-44 | Which extra ablations, and which statistical comparison? | paired per-day differences with a 95 % t-interval and win counts; ablations 5–7 of §9.5 | accepted; ablations 1–6 run, 7 only if time permits | §9.4, §9.5 |
 | OQ-45 | How is the greedy planner adapted to teams? | §5.6: incumbent = earliest service start over all teams; comparison = all members free now, no reservations | accepted | §5.6 |
 | OQ-46 | Does the cost contain anything beyond A1's 4 components (overtime, team size)? | no: arrival := service start; overtime reported only; single responders win exact ties | accepted | §5.3 |
-| OQ-47 | How do the five A1 test calls of `simulate` with the A1 signature keep working under §4, L-AST3 and §1.4? | see OQ-47 (options 1–3) | PENDING — student | §1.3, §4, §10, §10.12 |
+| OQ-47 | How do the five A1 test calls of `simulate` with the A1 signature keep working under §4, L-AST3 and §1.4? | option 3: A2 loop `simulate_day`; A1 wrapper `simulate`; `CsvReplaySource` in `replay.py` | accepted: option 3 | §1.1, §1.3, §1.4, §2.4, §4, §10, §10.12 |
 
 ---
 

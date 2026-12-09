@@ -9,6 +9,29 @@ dev_notes entries follow the formats of the -999 template entries; the -999 temp
 Claude Code may draft dev_notes entries, but writes "Decision: PENDING — student" or "Answer: PENDING — student" and never decides them.
 Files in dev_notes/prompts/ are verbatim records and are never edited.
 
+Docstrings (D-24):
+- Apply to every new public function or method in src/, and to an existing one
+  whose docstring is changed. Unchanged A1 code keeps its docstrings.
+- Template, fields in this order:
+      """One-line summary.
+
+      Contract
+          <arguments, return value, exceptions>
+      Invariants
+          <properties, edge cases, examples with numbers>
+      Hints
+          <pitfalls, numerical and speed notes>
+      Complexity: <time, memory>
+      References: SPEC_A2 §…; A-…, OQ-…, D-…
+      """
+- New # STUDENT: functions: Contract, Invariants and Hints are required.
+  Other functions: Contract, Invariants and References are required.
+  The remaining fields are optional.
+- There is no Pseudocode field. A # STUDENT: docstring never describes the
+  algorithm step by step, in Hints or anywhere else.
+- Content comes only from SPEC.md, SPEC_A2.md and the dev_notes entries;
+  a docstring adds no new rule. tests/test_docstrings.py checks the form.
+
 Hidden generator code (D-22, A-30):
 - Only src/erp/release.py imports incident_generator, and only to create
   IncidentGenerator(seed, split, day, demand_scale) and call release_until(t).

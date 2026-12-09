@@ -39,7 +39,7 @@ Source: A1 `SPEC.md` §11 (now `docs/SPEC.md` §11). All questions resolved by t
 | OQ-44 | Extra ablations and the statistical comparison | Accepted: statistics as proposed; ablations 1–6 run, 7 if time permits | — |
 | OQ-45 | Greedy planner for teams | Accepted: proposal | — |
 | OQ-46 | Cost for teams and overtime | Accepted: proposal (option 1) | — |
-| OQ-47 | A1 calls of `simulate` under the A2 signature | PENDING — student | — |
+| OQ-47 | A1 calls of `simulate` under the A2 signature | Accepted: option 3 | — |
 
 ***
 ## OQ-01 — HMM first step
@@ -710,9 +710,9 @@ Answer: Accepted: proposal (option 1). The 4 A1 components with arrival := servi
 ***
 ## OQ-47 — A1 calls of `simulate` under the A2 signature
 
-Date: 2026-12-09
+Date: 2026-12-09; answer recorded 2026-12-09
 
-Who: Claude (claude.ai chat, Claude Opus 5.5), consistency check of SPEC_A2 (D-23); answer: PENDING.
+Who: Claude (claude.ai chat, Claude Opus 5.5), consistency check of SPEC_A2 (D-23); answer: Daniil Sukhovii.
 
 Context: SPEC_A2 §1.3, §10 and §10.14 require that no A1 test is changed. Five A1 test calls use
   the A1 signature `simulate(s, net, cfg, planner, router)` with an A1 planner (incident →

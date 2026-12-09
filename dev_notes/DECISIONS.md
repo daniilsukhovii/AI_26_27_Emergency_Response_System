@@ -15,6 +15,7 @@
 | D-21 | Migration to the WDD template | accepted | — |
 | D-22 | The recon was reading the generator's hidden code | accepted | — |
 | D-23 | Consistency checks in Claude chat sessions | accepted | — |
+| D-24 | Docstring format for A2 code | accepted | — |
 
 ***
 ## D-01 — Under-specified "return to base" mode (decision #2)
@@ -522,6 +523,36 @@ Change:
      that "both modes" means both kernel modes, not both profiles; the conflict between the A1
      calls of `simulate` and SPEC_A2 §4, L-AST3 and §1.4 is opened as OQ-47; AQ-25 is removed from
      `ACTIVEQUEUE.md`, because the migration was merged in 8c428f4 and is on origin/main.
+
+Decision: accepted
+***
+## D-24 — Docstring format for A2 code
+
+Phase: A2-2 SPEC_A2, before M1
+
+Date: 2026-12-09
+
+Who: drafted by Claude (claude.ai chat, Claude Opus 5.5); decision: Daniil Sukhovii
+
+Context: A1 docstrings are short prose. In another course project the student used docstrings
+  with the fields Contract, Invariants and Pseudocode; they made the expected behaviour easy to
+  check, but the Pseudocode in the middle made them long to scroll through.
+
+Analysis: Contract and Invariants state what a function must do and give examples that tests can
+  check. Pseudocode written by an LLM for the student kernels would move the line between the
+  LLM's work and the student's work (Assignment2.pdf §7); in other code it repeats the code and
+  drifts from it. A1 code is frozen: the A1 `# STUDENT:` files stay byte-identical (A-32).
+
+Change:
+  1. `CLAUDE.md`: docstring template (summary, Contract, Invariants, Hints, Complexity, References);
+     no Pseudocode field.
+  2. Scope: new `# STUDENT:` functions need Contract, Invariants and Hints; other new public
+     functions, and existing ones whose docstring is changed, need Contract, Invariants and
+     References. Unchanged A1 code keeps its docstrings.
+  3. `docs/SPEC_A2.md` §0.1, §5.4, §6.9: the docstring text there is the content; the form follows
+     `CLAUDE.md`.
+  4. `tests/test_docstrings.py` checks the fields and their order (prompt 02b).
+  5. Prompt 3 creates the kernel stubs in this form.
 
 Decision: accepted
 ***
