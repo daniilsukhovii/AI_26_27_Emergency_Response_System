@@ -20,7 +20,7 @@ Source: A1 `ASSUMPTIONS.md` §3, "Trap cases (expected behaviour, written before
 | T-24 | Incident released between ticks | planner side tested (2 test functions × greedy / team CSP, tests/test_traps_a2.py); validator side pending | — |
 | T-25 | Queue at 43 200 s | planner side tested (1 test function × greedy / team CSP, tests/test_traps_a2.py); validator side pending | — |
 | T-26 | One responder in two teams | planner side tested (1 test function × greedy / team CSP, tests/test_traps_a2.py); validator side pending | — |
-| T-27 | Model after save and load | not yet tested | — |
+| T-27 | Model after save and load | tested (1 test function, tests/test_traps_m2.py; needs the STUDENT MLP kernels) | — |
 | T-28 | No recent incidents at the start of the day | tested (dataset part: 1 test function, tests/test_traps_m2.py; forecaster part: 2 test functions, tests/test_forecast.py, one needs the STUDENT MLP kernels) | — |
 | T-29 | Forecast window at the end of the day | tested (2 test functions, tests/test_traps_m2.py) | — |
 
