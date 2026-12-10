@@ -17,6 +17,7 @@
 | D-23 | Consistency checks in Claude chat sessions | accepted | — |
 | D-24 | Docstring format for A2 code | accepted | — |
 | D-25 | Runtime of the CSP planner on 12-hour A2 days | accepted: Options (1), (2), and (3) have been selected. | — |
+| D-26 | The --jobs test compared two different --out paths | accepted: option 3 | — |
 
 ***
 ## D-01 — Under-specified "return to base" mode (decision #2)
@@ -609,6 +610,34 @@ Analysis:
 Change: (1) `evaluate.py --jobs N` runs each day in its own spawn process; rows are collected in system/day order, so per_day.csv, summary.md (which leaves `--jobs` out of the recorded command) and the run folders do not depend on N. (2) `allocation.py` memoises schedule evaluation per AllocationProblem: independent responder components are simulated once by the statements of `_schedule`, and new assignments are derived from evaluated ones; the cost sum stays sequential in natural incident id order. Results are unchanged bit for bit (property tests; full eval day 0 gives an identical SimulationResult at node limits 50 and 200). Speed-up 4.3× at limit 50 and 4.4× at limit 200 (A1 kernels); peak memory ≤ 271 MB per process; the uncached path remains as `reference_evaluation()`. (3) `timing.py --csp-node-limit` measures several limits; with the A1 kernels the §9 runs (360 day-runs) need 12 / 42 / ≥ 202 / ≥ 501 core-hours at limits 50 / 200 / 1 000 / 5 000. The A2 value is chosen from the team-kernel measurement. The default `csp_node_limit` is unchanged.
 
 Decision: Proposal accepted: Options (1), (2), and (3) have been selected.
+***
+## D-26 — The --jobs test compared two different --out paths
+
+Phase: A2-3 M1 build, after the A2 validator (03b)
+
+Date: 2026-12-10
+
+Who: found by Claude Code (claude-opus-5-5), validator session (`dev_notes/prompts/A2/03b_validator_a2.md`);
+  confirmed and fix drafted by Claude (claude.ai chat, Claude Opus 5.5); decision: Daniil Sukhovii
+
+How found: the first run of `tests/test_evaluate_jobs.py::test_per_day_csv_same_for_jobs_1_and_3`
+  after the validator existed; until 03b it stopped on the validator stub.
+
+Context: The test runs `evaluate.py` with `--jobs 1 --out <tmp>/j1` and `--jobs 3 --out <tmp>/j3` and
+  requires `per_day.csv` and `summary.md` to be byte-identical. `summary.md` records the command
+  line, including `--out`, so its `Command:` line always differs. `per_day.csv` was byte-identical
+  (rechecked on 2 days with `--jobs 1` and `--jobs 2`).
+
+Analysis: The defect is in the test, not in `evaluate.py` or the validator. Options: (1) leave
+  `--out` out of the `Command:` line; (2) compare `summary.md` without the `Command:` line; (3) run
+  both with the same relative `--out` from two working directories. (1) makes the recorded
+  command incomplete, (2) weakens the comparison, (3) keeps both files compared byte for byte.
+
+Change: the test runs both evaluations with `--out out` from `<tmp>/j1` and `<tmp>/j3`
+  (`monkeypatch.chdir`) and compares both files byte for byte. No other test and no code in `src/`
+  is changed.
+
+Decision: accepted: option 3
 ***
 ## D-999 — <Short name>
 

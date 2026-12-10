@@ -54,11 +54,18 @@ def test_jobs_is_not_recorded_in_the_command_line():
 
 
 @needs_days
-def test_per_day_csv_same_for_jobs_1_and_3(tmp_path):
-    """End to end; needs the A2 validator (fails with its NotImplementedError until then)."""
+def test_per_day_csv_same_for_jobs_1_and_3(tmp_path, monkeypatch):
+    """End to end; needs the A2 validator. Both runs use the same relative --out in two working
+    directories, so the Command: line of summary.md is the same and both files are compared
+    byte for byte (D-26)."""
     common = ["--seed", "73", "--split", "evaluation", "--days", "3", "--planner", "greedy",
               "--after-job", "on-site"]
-    assert evaluate.main([*common, "--jobs", "1", "--out", str(tmp_path / "j1")]) == 0
-    assert evaluate.main([*common, "--jobs", "3", "--out", str(tmp_path / "j3")]) == 0
+    out = {}
+    for jobs in (1, 3):
+        cwd = tmp_path / f"j{jobs}"
+        cwd.mkdir()
+        monkeypatch.chdir(cwd)
+        assert evaluate.main([*common, "--jobs", str(jobs), "--out", "out"]) == 0
+        out[jobs] = cwd / "out"
     for name in ("per_day.csv", "summary.md"):
-        assert (tmp_path / "j1" / name).read_bytes() == (tmp_path / "j3" / name).read_bytes()
+        assert (out[1] / name).read_bytes() == (out[3] / name).read_bytes()
