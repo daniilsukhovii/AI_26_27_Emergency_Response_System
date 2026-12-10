@@ -46,3 +46,78 @@ def training_folders(n: int) -> list[Path]:
         return []
     from experiments.evaluate import select_days
     return select_days(TRAIN_DIR, "training", n)
+
+
+# ------------------------------------------------------------------ city preprocessing and forecast runs
+
+CITY_DIR = GENERATED.parent / "a2_package" / "city"
+_CITY_PREP: dict = {}
+
+
+def city_prep(n_days: int = 5, kappa: float = 1.0) -> Preprocessing:
+    """Preprocessing of the city fitted on the first n training days (no STUDENT kernel needed).
+    Needs data/generated/s42 (callers skip otherwise)."""
+    key = (n_days, kappa)
+    if key not in _CITY_PREP:
+        from erp.features import combo_counts, hourly_mean, window_count_mean
+        from erp.io_load import load_scenario, load_static_inputs
+        from erp.zones import city_zone_map
+        days = [load_scenario(f).incidents for f in training_folders(n_days)]
+        stations, zm = city_zone_map(load_static_inputs(CITY_DIR))
+        K = len(stations)
+        _CITY_PREP[key] = Preprocessing(
+            stations=stations, zone_of_node=zm, hourly_mean=hourly_mean(days, zm, K, 43_200.0),
+            count_scale=window_count_mean(days, zm, K, 1_800.0, 1_800.0, 180.0, 43_200.0),
+            combo_counts=combo_counts(days, 43_200.0), kappa=kappa, day_end=43_200.0,
+            servable_window=3_600.0)
+    return _CITY_PREP[key]
+
+
+def save_untrained_model(directory: Path, prep: Preprocessing, n_h: int = 4) -> Path:
+    """A model folder with the given preprocessing and initial (untrained) weights: enough for the
+    hourly and persistence forecasters, which do not use the weights."""
+    from erp.features import feature_blocks, feature_dim
+    from erp.mlp import ModelConfig, init_params, save_model
+    K = len(prep.stations)
+    d = feature_dim(K, prep.day_end)
+    params = init_params(d, n_h, K, "tanh", np.random.Generator(np.random.PCG64(0)))
+    mc = ModelConfig(d=d, n_h=n_h, K=K, activation="tanh", feature_blocks=feature_blocks(K, prep.day_end),
+                     W=1_800.0, horizon=1_800.0, grid=180.0, lr=0.03, batch=64, epochs_max=0, best_epoch=0,
+                     init_seed=0, selection=(), validation_ce=0.0)
+    save_model(directory, params, prep, mc)
+    return directory
+
+
+def run_forecast_day(folder: Path, cfg, prep: Preprocessing, source=None, planner_spy=None,
+                     forecaster_cls=None, choice_log: list | None = None):
+    """simulate_day in forecast mode on a scenario folder with the team greedy planner (infra only).
+    Returns (scenario, network, SimulationResult, forecaster). choice_log collects
+    (responder id, t, station) of every station choice of the simulator."""
+    from erp.forecast import Forecaster, ReleaseLog, StationChooser, station_policy, station_travel_times
+    from erp.greedy import greedy_team_planner
+    from erp.io_load import load_scenario
+    from erp.replay import CsvReplaySource
+    from erp.roadnet import build_network
+    from erp.simulate import simulate_day
+    from tests.fixtures import reference_router
+    s = load_scenario(folder)
+    net = build_network(s, cfg)
+    router = reference_router(net)
+    fc = (forecaster_cls or Forecaster)(cfg.forecaster, prep, None, cfg.feature_window)
+    chooser = StationChooser(fc, s.responders, station_travel_times(prep.stations, router.travel_time),
+                             cfg.forecast_skill_weight)
+    log = ReleaseLog(source if source is not None else CsvReplaySource(s.incidents))
+    policy = station_policy(chooser, log.before)
+    if choice_log is not None:
+        inner = policy._target_fn
+
+        def recording(rid, t):
+            st = inner(rid, t)
+            choice_log.append((rid, t, st))
+            return st
+        policy._target_fn = recording
+    pl = greedy_team_planner(cfg)
+    if planner_spy is not None:
+        pl = planner_spy(pl)
+    res = simulate_day(s, net, cfg, pl, router, log, policy)
+    return s, net, res, fc

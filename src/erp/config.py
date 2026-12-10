@@ -22,6 +22,11 @@ HMM_CONVENTIONS = ("pi_is_t1", "pi_is_t0")
 KERNELS = ("team", "a1")                  # SPEC_A2 §1.1, A-32
 DUTY_RULES = ("overtime", "strict")       # A-23 option 1 / option 2
 EVENT_TIMINGS = ("tick", "incident")      # A-24 option 1 / option 2 (ablation, CSV only, OQ-39)
+AFTER_JOB_MODES_M2 = AFTER_JOB_MODES + ("forecast",)   # M2: --after-job forecast (A-26, A-31)
+FORECASTERS = ("mlp", "hourly", "persistence")         # M2: --forecaster (§6.7, §9.5)
+SKILL_WEIGHTS = ("share", "none")                      # M2: --forecast-skill-weight (A-31 b / a)
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_MODEL_DIR = REPO_ROOT / "data" / "models" / "forecast"   # §6.8; resolved against the repo root
 
 
 def _default_traffic_multipliers() -> dict[Level, float]:
@@ -34,7 +39,7 @@ class Config:
     congested_multiplier: float = 1.5                  # [A §3.3]
     traffic_multipliers: Mapping[Level, float] = field(default_factory=_default_traffic_multipliers)  # [D 7]
     unobserved_traffic: Literal["initial", "neutral", "stationary"] = "initial"  # OQ-2
-    after_job: Literal["on-site", "return"] = "on-site"   # [D 2]
+    after_job: Literal["on-site", "return", "forecast"] = "on-site"   # [D 2]; forecast: M2
     planner: Literal["csp", "greedy"] = "csp"
     csp_node_limit: int = 200_000                      # ENG, anytime B&B guard
     hmm_init_convention: Literal["pi_is_t1", "pi_is_t0"] = "pi_is_t1"  # OQ-1
@@ -46,6 +51,14 @@ class Config:
     event_timing: Literal["tick", "incident"] = "tick"            # A-24
     tick: float = 15.0                                            # s, Δ of A-24
     day_end: float = 43_200.0                                     # s, H of A-25 (12-hour day)
+    # M2 (SPEC_A2 §1.1, §6, §8.4); only read with after_job = "forecast"
+    forecaster: Literal["mlp", "hourly", "persistence"] = "mlp"
+    model_dir: Path | None = None                                 # frozen model folder (§6.8)
+    forecast_skill_weight: Literal["share", "none"] = "share"     # A-31 option 2 b / 2 a
+    feature_window: float = 1_800.0                               # s, W of A-35
+    forecast_horizon: float = 1_800.0                             # s, target window of A-33
+    servable_window: float = 3_600.0                              # s, A-31
+    model_digest: str = ""                                        # SHA-256 of the model files (§6.8), set by run.py
 
     def __post_init__(self) -> None:
         if not 0.0 < self.tau <= 1.0:
@@ -62,8 +75,8 @@ class Config:
         object.__setattr__(self, "traffic_multipliers", {lv: float(mult[lv]) for lv in LEVELS})
         if self.unobserved_traffic not in UNOBSERVED_TRAFFIC_MODES:
             raise ValueError(f"unobserved_traffic must be one of {UNOBSERVED_TRAFFIC_MODES}")
-        if self.after_job not in AFTER_JOB_MODES:
-            raise ValueError(f"after_job must be one of {AFTER_JOB_MODES}")
+        if self.after_job not in AFTER_JOB_MODES_M2:
+            raise ValueError(f"after_job must be one of {AFTER_JOB_MODES_M2}")
         if self.planner not in PLANNERS:
             raise ValueError(f"planner must be one of {PLANNERS}")
         if self.hmm_init_convention not in HMM_CONVENTIONS:
@@ -80,6 +93,14 @@ class Config:
             raise ValueError(f"tick must be finite and > 0, got {self.tick}")
         if not (math.isfinite(self.day_end) and self.day_end > 0):
             raise ValueError(f"day_end must be finite and > 0, got {self.day_end}")
+        if self.forecaster not in FORECASTERS:
+            raise ValueError(f"forecaster must be one of {FORECASTERS}")
+        if self.forecast_skill_weight not in SKILL_WEIGHTS:
+            raise ValueError(f"forecast_skill_weight must be one of {SKILL_WEIGHTS}")
+        for name in ("feature_window", "forecast_horizon", "servable_window"):
+            v = getattr(self, name)
+            if not (math.isfinite(v) and v > 0):
+                raise ValueError(f"{name} must be finite and > 0, got {v}")
 
     def describe(self) -> str:
         """One-line, deterministic description (used in statistics.txt)."""
@@ -95,16 +116,21 @@ class Config:
 
         Contract
             Returns "kernels=<k>, duty_rule=<r>, event_timing=<e>, tick=<Δ>, day_end=<H>,
-            after_job=<mode>" with numbers in ``:g`` format. Never raises.
+            after_job=<mode>" with numbers in ``:g`` format; with after_job "forecast" it
+            ends with ", forecaster=<f>, model=<model_digest[:12]>". Never raises.
         Invariants
             Config().describe_a2() == "kernels=team, duty_rule=overtime, event_timing=tick,
-            tick=15, day_end=43200, after_job=on-site". Deterministic; describe() is unchanged,
-            so A1-profile outputs stay byte-identical (OQ-36 b).
-        References: SPEC_A2 §0.2, §8.2; OQ-36
+            tick=15, day_end=43200, after_job=on-site". The on-site and return lines are the M1
+            lines (A-28). Deterministic; describe() is unchanged, so A1-profile outputs stay
+            byte-identical (OQ-36 b).
+        References: SPEC_A2 §0.2, §8.2; OQ-36, A-28
         """
-        return (f"kernels={self.kernels}, duty_rule={self.duty_rule}, "
+        text = (f"kernels={self.kernels}, duty_rule={self.duty_rule}, "
                 f"event_timing={self.event_timing}, tick={self.tick:g}, day_end={self.day_end:g}, "
                 f"after_job={self.after_job}")
+        if self.after_job == "forecast":
+            text += f", forecaster={self.forecaster}, model={self.model_digest[:12]}"
+        return text
 
 
 def parse_traffic_multipliers(text: str) -> dict[Level, float]:
@@ -154,6 +180,33 @@ def build_arg_parser() -> argparse.ArgumentParser:
     return p
 
 
+def add_m2_arguments(p: argparse.ArgumentParser) -> argparse.ArgumentParser:
+    """Add the M2 flags of SPEC_A2 §8.4 to a parser built by build_arg_parser.
+
+    Contract
+        p: a parser of build_arg_parser. Adds "forecast" to the choices of --after-job and the
+        flags --model DIR, --forecaster mlp|hourly|persistence, --forecast-skill-weight
+        share|none. Returns p. Raises ValueError if p has no --after-job option.
+    Invariants
+        run.py (harness) calls it; the A1 entry config_from_args keeps the M1 choices, so
+        "--after-job forecast" there still exits with status 2. --model without a value keeps
+        the default data/models/forecast of the repository (ENG, §8.4).
+    References: SPEC_A2 §8.4; A-26, A-31
+    """
+    for action in p._actions:                                    # noqa: SLF001 (argparse API)
+        if "--after-job" in action.option_strings:
+            action.choices = AFTER_JOB_MODES_M2
+            break
+    else:
+        raise ValueError("parser has no --after-job option")
+    g = p.add_argument_group("forecast mode (M2, with --after-job forecast)")
+    g.add_argument("--model", type=Path, default=None,
+                   help="frozen model folder (default: data/models/forecast of the repository)")
+    g.add_argument("--forecaster", choices=FORECASTERS, default="mlp")
+    g.add_argument("--forecast-skill-weight", choices=SKILL_WEIGHTS, default="share")
+    return p
+
+
 def config_from_namespace(ns: argparse.Namespace, parser: argparse.ArgumentParser) -> Config:
     """Build the Config from parsed CLI arguments; invalid values exit with status 2.
 
@@ -165,6 +218,8 @@ def config_from_namespace(ns: argparse.Namespace, parser: argparse.ArgumentParse
     Invariants
         No flag given -> Config() (all defaults). "--a1-kernels" -> kernels="a1".
         The generator arguments (seed, split, day, scale) never enter the Config (A-30 b).
+        M2 flags (add_m2_arguments): model_dir is set only with --after-job forecast (the
+        repository default data/models/forecast if --model is not given).
     References: SPEC §5.15; SPEC_A2 §8.4; A-24, A-30, A-32, OQ-39
     """
     if ns.event_timing == "incident" and getattr(ns, "scenario", None) is None:
@@ -187,6 +242,10 @@ def config_from_namespace(ns: argparse.Namespace, parser: argparse.ArgumentParse
             duty_rule=ns.duty_rule,
             event_timing=ns.event_timing,
             tick=ns.tick,
+            forecaster=getattr(ns, "forecaster", "mlp"),
+            model_dir=(None if ns.after_job != "forecast" else
+                       DEFAULT_MODEL_DIR if getattr(ns, "model", None) is None else ns.model),
+            forecast_skill_weight=getattr(ns, "forecast_skill_weight", "share"),
         )
     except ValueError as exc:
         parser.error(str(exc))
