@@ -463,7 +463,7 @@ rule never triggers, so A1 positions are unchanged.
 | shift end | `e_j` | busy | nothing now; A-36 applies when the job or move ends |
 | drive-back end | arrival at `start_location` | — | `idle` (off duty) |
 | no route back | at a service end, move end or shift end | A* finds no route to `start_location` | stays where it is, `idle`, warning in the event log (OQ-07); A-23 a places it at `start_location` at its next shift start |
-| shift start | `s_j` | idle | position := `start_location` (A-23 a) (a no-op after a completed drive back) |
+| shift start | `s_j` | idle | position := `start_location` (A-23 a) (a no-op after a completed drive back); a responder still busy at `s_j` is not moved (OQ-49 a) |
 | shift start | `s_j` | still busy with a job of an earlier shift | not stated in the sources (**OQ-40 a**, accepted). **Decision:** the job is not interrupted (T-09); when it ends the responder is on duty, so the after-job rule of the mode applies (not A-36) |
 | day end | H | — | no dispatch at or after H (A-25); jobs, moves and drives in progress are finished; incidents still pending become "unhandled (end of day)" |
 
@@ -491,7 +491,8 @@ For shift j = `[s_j, e_j)` of responder r:
 ```
 t_back(r, j) = arrival at start_location of the drive that follows e_j (A-36), or
              = e_j if r is idle at start_location at e_j, or
-             = end of its last job if there is no route back (A-36)
+             = end of its last job, or of the move that follows it, if there is no route back (A-36, OQ-49 c)
+t_back(r, j) is capped at s_{j+1} (OQ-48 option 2 and its addition)
 overtime(r, j) = max(0, t_back(r, j) − e_j)                                                    [s]
 ```
 
@@ -1059,6 +1060,7 @@ the router or the source (§1.4); shortest paths come from its own `dijkstra_all
 
 | Code | Check | Source |
 |---|---|---|
+| W402 | A2 profile (OQ-49 b): a team departs later than the first decision time after the moment at which all its members could first leave together on duty (strict rule included), + EPS; informational | OQ-49 |
 | W403 | a departure is not at a decision time of A-24: `time` ∉ {kΔ} ∪ {shift boundaries} ∪ {free times of any responder in the reconstructed timeline} (∪ incident timestamps with `--event-timing incident`), with EPS | A-24, T-24 |
 | W404 | overtime: a shift has `overtime(r, j) > 0`; the message gives seconds and responder (informational; summed in the statistics) | A-36 |
 | W501 | (changed wording) no team of ≤ 2 in the roster covers `req(i)` | T-01, A-21 |
@@ -1452,7 +1454,9 @@ input arrays; 200 SGD steps on a fixed batch lower the loss.
   JSON files.
 * T-27 (§10.9): a loaded model gives identical forecasts and identical `metrics.json`.
 * **T-BASEFREEZE:** after M2, B-onsite and B-return on evaluation days 0 and 1 reproduce the
-  `per_day.csv` rows stored in `results/a2_baseline/` byte for byte.
+  `per_day.csv` rows stored in `results/a2_baseline/` byte for byte, with the settings of the
+  stored baseline run (D-27: `--csp-node-limit 50`). Opt-in with `ERP_BASEFREEZE=1`; skipped with a
+  reason while `results/a2_baseline/` is missing (OQ-49 d).
 
 ### 10.14 A1 regression (`tests/test_a1_regression.py`)
 
@@ -1507,6 +1511,7 @@ unchanged (§1.3).
 | OQ-45 | How is the greedy planner adapted to teams? | §5.6: incumbent = earliest service start over all teams; comparison = all members free now, no reservations | accepted | §5.6 |
 | OQ-46 | Does the cost contain anything beyond A1's 4 components (overtime, team size)? | no: arrival := service start; overtime reported only; single responders win exact ties | accepted | §5.3 |
 | OQ-47 | How do the five A1 test calls of `simulate` with the A1 signature keep working under §4, L-AST3 and §1.4? | option 3: A2 loop `simulate_day`; A1 wrapper `simulate`; `CsvReplaySource` in `replay.py` | accepted: option 3 | §1.1, §1.3, §1.4, §2.4, §4, §10, §10.12 |
+| OQ-49 | Edge cases from the A2 validator; T-BASEFREEZE runtime | (a) OQ-40 a holds; (b) validator's W402; (c) end of the move, capped; (d) opt-in | accepted | §3.2, §3.5, §7.3, §10.13 |
 
 ---
 
