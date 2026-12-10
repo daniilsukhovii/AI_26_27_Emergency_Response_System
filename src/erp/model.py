@@ -4,8 +4,9 @@ Units: times in seconds (s), distances in metres (m), speeds in m/s.
 """
 from __future__ import annotations
 
+import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable, Literal, Mapping
 
 NodeId = str
@@ -18,6 +19,8 @@ Weather = Literal["Clear", "Rain", "Storm"]
 Source = Literal["Citizen", "Police", "Sensor"]
 Dist = dict[str, float]                             # label -> probability
 CostTuple = tuple[int, int, int, float]             # §6.7
+Team = tuple[str, ...]                              # 1 or 2 responder ids, natural id order (A-21)
+Interval = tuple[float, float]                      # [start, end), s
 
 STATUSES: tuple[Status, ...] = ("Open", "Congested", "Blocked")
 LEVELS: tuple[Level, ...] = ("Low", "Medium", "High")
@@ -106,6 +109,25 @@ class Incident:
     timestamp: float         # s, time the incident becomes known
     time_required: float     # s, on-site handling time after arrival
 
+    @property
+    def skills(self) -> frozenset[str]:
+        """Set of skills the incident requires, parsed from ``required_capability``.
+
+        Contract
+            Returns frozenset(x.strip() for x in required_capability.split(";") if x.strip()).
+            Never raises; the raw string stays in ``required_capability``.
+        Invariants
+            The order of the skills has no meaning: "Traffic control;Evacuation" and
+            "Evacuation;Traffic control" give the same set {"Traffic control", "Evacuation"}.
+            A one-skill A1 value "Medical emergency" gives {"Medical emergency"}.
+            "" and ";" give the empty set (the loader rejects them with I020).
+        Hints
+            Derived on every access (the dataclass is frozen and has no cache field).
+        Complexity: O(len(required_capability)) time and memory
+        References: SPEC_A2 §2.2, §2.7; A-21
+        """
+        return frozenset(x.strip() for x in self.required_capability.split(";") if x.strip())
+
 
 @dataclass(frozen=True)
 class RoadReport:
@@ -141,6 +163,7 @@ class Scenario:
     cpts: RoadCPTs
     hmm: HMMParams
     warnings: tuple[str, ...]
+    shifts: Mapping[str, tuple[Interval, ...]] | None = None   # None = A1 profile (no shifts.csv)
 
     def incident(self, incident_id: str) -> Incident:
         for inc in self.incidents:
@@ -207,16 +230,23 @@ class ResponderSnapshot:                  # SPEC §5.8
     start_location: NodeId
     position: NodeId          # current node, or node where it will become free
     free_at: float            # s; <= now means free now
+    type: str = ""
+    duty: tuple[Interval, ...] | None = None   # None = always on duty (A1 tests)
+    duty_index: int | None = None              # interval of its last departure (position rule §3.2)
 
 
 @dataclass(frozen=True)
-class AllocationProblem:                  # SPEC §5.8
+class AllocationProblem:                  # SPEC §5.8, SPEC_A2 §2.7
     now: float                                         # s
     incidents: tuple[Incident, ...]                    # pending, timestamp <= now, sorted by order_key
     responders: tuple[ResponderSnapshot, ...]          # natural id order
     domains: Mapping[str, tuple[str, ...]]             # incident id -> capable, reachable responder ids
     travel: Callable[[NodeId, NodeId], float]          # s
-    after_job: Literal["on-site", "return"]
+    after_job: Literal["on-site", "return", "forecast"]
+    team_domains: Mapping[str, tuple[Team, ...]] = field(default_factory=dict)
+    day_end: float = math.inf                          # s; A1 tests: no day end
+    duty_rule: Literal["overtime", "strict"] = "overtime"
+    move_target: Mapping[str, NodeId] = field(default_factory=dict)   # forecast destination (OQ-38)
 
 
 @dataclass(frozen=True)
@@ -231,6 +261,37 @@ Planner = Callable[[AllocationProblem], Mapping[str, str]]
 
 
 @dataclass(frozen=True)
+class TeamTimes:                          # SPEC_A2 §2.7
+    departure: float                      # common departure of the team (OQ-37 (c)), s
+    arrivals: Mapping[str, float]         # per member, s
+    service_start: float                  # max(arrivals), s (A-22)
+    finish: float                         # service_start + time_required, s
+
+
+@dataclass(frozen=True)
+class TeamAllocationResult:               # SPEC_A2 §2.7
+    assignment: Mapping[str, Team]        # incident id -> team
+    cost: CostTuple | None
+    nodes_expanded: int
+    optimal: bool                         # False if csp_node_limit was hit
+
+
+TeamPlanner = Callable[[AllocationProblem], Mapping[str, Team]]
+
+
+@dataclass(frozen=True)
+class IncidentOutcome:                    # SPEC_A2 §2.7; validator / stats, one per incident with entries
+    incident_id: str
+    team: Team
+    departures: Mapping[str, float]       # s
+    arrivals: Mapping[str, float]         # s
+    service_start: float                  # s, = last arrival
+    finish: float                         # s
+    deadline_met: bool                    # service_start <= deadline + EPS
+    response_time: float                  # service_start - timestamp, s
+
+
+@dataclass(frozen=True)
 class TimelineEntry:                      # validator / stats
     assignment: Assignment
     start_node: NodeId
@@ -241,6 +302,8 @@ class TimelineEntry:                      # validator / stats
     position_after: NodeId
     deadline_met: bool
     response_time: float                  # arrival - incident.timestamp, s
+    team: Team = ()                       # SPEC_A2 §2.7
+    service_start: float | None = None    # s; None in A1 = arrival
 
 
 @dataclass(frozen=True)

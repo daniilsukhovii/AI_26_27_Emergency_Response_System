@@ -16,6 +16,8 @@
 | D-22 | The recon was reading the generator's hidden code | accepted | — |
 | D-23 | Consistency checks in Claude chat sessions | accepted | — |
 | D-24 | Docstring format for A2 code | accepted | — |
+| D-25 | Runtime of the CSP planner on 12-hour A2 days | accepted: Options (1), (2), and (3) have been selected. | — |
+| D-26 | The --jobs test compared two different --out paths | accepted: option 3 | — |
 
 ***
 ## D-01 — Under-specified "return to base" mode (decision #2)
@@ -555,6 +557,87 @@ Change:
   5. Prompt 3 creates the kernel stubs in this form.
 
 Decision: accepted
+***
+## D-25 — Runtime of the CSP planner on 12-hour A2 days
+
+Phase: A2-3 M1 build, before the baseline evaluation (§9.6 step 2)
+
+Date: 2026-12-09
+
+Who: drafted by Claude Code (claude-opus-5-5), M1 build (`dev_notes/prompts/A2/03_m1_build.md`); decision: —
+
+How found: `src/experiments/timing.py` (portion 8), report in `outputs/a2_timing.md`
+  (git-ignored). Evaluation days 0 and 1 (seed 73), scales 1.0 and 1.3, `--after-job on-site`,
+  default limits (Δ = 15 s, `csp_node_limit` = 200 000), 8 runs in parallel, 30 min limit each.
+
+Context: SPEC_A2 §4 plans at every decision time at which an incident is pending and a responder
+  is on duty and idle; with ticks of 15 s that is about 2 300 – 3 000 planner calls per day. The
+  default planner (team CSP) cannot be measured yet (STUDENT kernels); `--a1-kernels` is the
+  closest proxy, `--planner greedy` the floor.
+
+Analysis:
+  1. `--a1-kernels`: none of the 4 runs finished in 30 min; simulated time reached 1 755 – 4 875 s of
+     43 200 s (102 – 284 planner calls). Slowest single call 3.1 min (scale 1.0) and 5.9 – 6.2 min
+     (scale 1.3); 0 – 7 calls per run hit the node limit. Linear extrapolation gives at least
+     6.4 h per day at scale 1.0 and 8.6 h at 1.3, i.e. at least 900 h for the baseline (120
+     day-runs), 1 350 h for the forecast evaluation (180) and 1 160 h for ablations 1 – 6 (180).
+     The real values are higher: the backlog grows later in the day.
+  2. `--planner greedy`: 2.7 – 7.6 s per day (pending incidents per call up to 77 at scale 1.3).
+  3. The team CSP has larger domains (up to 84 teams per incident, against at most 14 single
+     responders), so it is expected to be slower than the A1 kernels, not faster.
+  4. Profile (cProfile, A1 kernels): more than 90 % of the time is spent in schedule evaluations
+     from scratch (`allocation._schedule`, called by `schedule_cost` / `simulate_schedule` from the
+     kernels' forward checking): about 1.3 million evaluations per minute of wall time.
+
+  The deadline does not allow these runs. No limit was changed in M1.
+  Options:
+  (1) Run days in parallel processes in `evaluate.py` (`--jobs N`). No change of results; at most
+      ~16× faster on this machine, so not enough alone.
+  (2) Memoise `team_schedule_cost` per AllocationProblem (key = the assignment). No change of
+      results (ENG); the kernels evaluate the same partial assignments in forward checking and in
+      the value order, so a factor of about 2 is expected; not enough alone.
+  (3) A smaller `csp_node_limit` for A2 runs (e.g. 2 000 – 5 000, set by `--csp-node-limit` in
+      the §9 commands); results remain anytime B&B with the greedy incumbent and
+      `csp_all_optimal` / limit hits are reported. The A1 regression keeps the default
+      (S1 – S3 need far fewer nodes; to be checked).
+  (4) Plan only when the inputs change (a new release, a responder becomes idle, a shift
+      boundary), not at every tick with pending incidents. Changes A-24 decision times for
+      planning (needs an A-entry update) and cuts the number of calls.
+  (5) Limit the number of CSP variables per call (e.g. the k first incidents in order_key order;
+      the others wait for a later call). Changes the model of SPEC_A2 §5.1.
+  (6) A wall-clock budget per call. Not deterministic (SPEC_A2 §0.3), so not proposed.
+
+Change: (1) `evaluate.py --jobs N` runs each day in its own spawn process; rows are collected in system/day order, so per_day.csv, summary.md (which leaves `--jobs` out of the recorded command) and the run folders do not depend on N. (2) `allocation.py` memoises schedule evaluation per AllocationProblem: independent responder components are simulated once by the statements of `_schedule`, and new assignments are derived from evaluated ones; the cost sum stays sequential in natural incident id order. Results are unchanged bit for bit (property tests; full eval day 0 gives an identical SimulationResult at node limits 50 and 200). Speed-up 4.3× at limit 50 and 4.4× at limit 200 (A1 kernels); peak memory ≤ 271 MB per process; the uncached path remains as `reference_evaluation()`. (3) `timing.py --csp-node-limit` measures several limits; with the A1 kernels the §9 runs (360 day-runs) need 12 / 42 / ≥ 202 / ≥ 501 core-hours at limits 50 / 200 / 1 000 / 5 000. The A2 value is chosen from the team-kernel measurement. The default `csp_node_limit` is unchanged.
+
+Decision: Proposal accepted: Options (1), (2), and (3) have been selected.
+***
+## D-26 — The --jobs test compared two different --out paths
+
+Phase: A2-3 M1 build, after the A2 validator (03b)
+
+Date: 2026-12-10
+
+Who: found by Claude Code (claude-opus-5-5), validator session (`dev_notes/prompts/A2/03b_validator_a2.md`);
+  confirmed and fix drafted by Claude (claude.ai chat, Claude Opus 5.5); decision: Daniil Sukhovii
+
+How found: the first run of `tests/test_evaluate_jobs.py::test_per_day_csv_same_for_jobs_1_and_3`
+  after the validator existed; until 03b it stopped on the validator stub.
+
+Context: The test runs `evaluate.py` with `--jobs 1 --out <tmp>/j1` and `--jobs 3 --out <tmp>/j3` and
+  requires `per_day.csv` and `summary.md` to be byte-identical. `summary.md` records the command
+  line, including `--out`, so its `Command:` line always differs. `per_day.csv` was byte-identical
+  (rechecked on 2 days with `--jobs 1` and `--jobs 2`).
+
+Analysis: The defect is in the test, not in `evaluate.py` or the validator. Options: (1) leave
+  `--out` out of the `Command:` line; (2) compare `summary.md` without the `Command:` line; (3) run
+  both with the same relative `--out` from two working directories. (1) makes the recorded
+  command incomplete, (2) weakens the comparison, (3) keeps both files compared byte for byte.
+
+Change: the test runs both evaluations with `--out out` from `<tmp>/j1` and `<tmp>/j3`
+  (`monkeypatch.chdir`) and compares both files byte for byte. No other test and no code in `src/`
+  is changed.
+
+Decision: accepted: option 3
 ***
 ## D-999 — <Short name>
 

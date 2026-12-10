@@ -227,3 +227,6 @@ __marimo__/
 outputs/
 .idea/
 .venv/
+
+# Generated A2 days (SPEC_A2 §2.1; regenerate with SPEC_A2 §9.6 step 1)
+data/generated/

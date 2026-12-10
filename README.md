@@ -46,6 +46,58 @@ ablations), writes `outputs/sensitivity.md`:
 python src/experiments/sensitivity.py
 ```
 
+### Assignment 2 (milestone M1, `docs/SPEC_A2.md`)
+
+The profile follows from the input folder: without `shifts.csv` (the A1 scenarios) every A1 rule
+and output stays as above; with `shifts.csv` (a generated day) the A2 rules apply (teams of up to
+two responders, shifts, ticks of 15 s, end of day at 43 200 s, overtime). Every run also writes
+`metrics.json`. The default planner is the team CSP (`src/erp/csp_team.py`); until its STUDENT
+kernels exist it raises `NotImplementedError`, so use `--a1-kernels` or `--planner greedy`. The A2
+validator (`validate_plan_a2`) is written in a separate session; until then runs in the A2 profile
+write `plan.json` and stop with `NotImplementedError`.
+
+```bash
+# 1. generate the days (git-ignored, SPEC_A2 §9.6 step 1)
+python data/a2_package/incident_generator.py --seed 42 --training 96 --validation 24 --output data/generated/s42
+python data/a2_package/incident_generator.py --seed 73 --evaluation 30 --output data/generated/s73_eval_x1.0
+python data/a2_package/incident_generator.py --seed 73 --evaluation 30 --demand-scale 1.3 --output data/generated/s73_eval_x1.3
+
+# one day from the generator source, or the same day replayed from its CSV folder
+python src/run.py --generator --seed 73 --split evaluation --day 0 [--demand-scale 1.0]
+python src/run.py --scenario data/generated/s73_eval_x1.0/Scenario1
+
+# 2. baseline evaluation (per_day.csv + summary.md)
+python src/experiments/evaluate.py --seed 73 --split evaluation --days 30 --demand-scale 1.0 \
+    --after-job on-site return --out outputs/a2_eval/baseline_x1.0
+python src/experiments/evaluate.py --seed 73 --split evaluation --days 30 --demand-scale 1.3 \
+    --after-job on-site return --out outputs/a2_eval/baseline_x1.3
+# CSV replay of the same days (A-24 option 2 ablation only here, OQ-39)
+python src/experiments/evaluate.py --source csv --days-dir data/generated/s73_eval_x1.0 \
+    --after-job on-site --event-timing incident --out outputs/a2_eval/abl_timing
+# --jobs N runs the days in N separate processes (D-25 (1)); per_day.csv and summary.md do not
+# depend on N. Each process needs a few hundred MB of RAM, so choose N by memory, not only by cores.
+python src/experiments/evaluate.py --seed 73 --split evaluation --days 30 --demand-scale 1.0 \
+    --after-job on-site return --jobs 6 --out outputs/a2_eval/baseline_x1.0
+
+# A1 regression: both kernel modes must equal results/ byte for byte
+for s in 1 2 3; do python src/run.py --scenario data/Scenarios/Scenario$s; done
+for s in 1 2 3; do python src/run.py --scenario data/Scenarios/Scenario$s --a1-kernels --out outputs/a1k/Scenario$s; done
+
+# runtime measurement of simulate_day (writes outputs/a2_timing.md)
+python src/experiments/timing.py
+```
+
+| A2 flag | Values (default first) | Meaning |
+|---|---|---|
+| `--generator --seed N --split S --day K` | — | incidents from `IncidentGenerator` (only `src/erp/release.py` imports it) |
+| `--demand-scale` | `1.0` | generator workload |
+| `--city`, `--generator-dir` | `data/a2_package/city`, `data/a2_package` | fixed city and generator folder |
+| `--a1-kernels` | off | A1 CSP kernels (single responders, A-32) instead of the team kernels |
+| `--duty-rule` | `overtime`, `strict` | A-23 option 1 / 2 (strict: work and drive back inside the shift) |
+| `--event-timing` | `tick`, `incident` | A-24: ticks of `--tick` s, or every incident timestamp (CSV replay only) |
+| `--tick` | `15` | tick length Δ in s |
+| `--jobs` (evaluate.py) | `1` | days in N parallel processes (D-25 (1)); output independent of N |
+
 ## Results
 
 `results/` (tracked by git) holds the reference outputs: `results/sensitivity.md` and
