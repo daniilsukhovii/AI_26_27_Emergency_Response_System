@@ -75,7 +75,15 @@ def softmax(A: np.ndarray) -> np.ndarray:
     Complexity: O(B · K) time and memory
     References: SPEC_A2 §6.5, §6.9; A-26
     """
-    raise NotImplementedError
+
+    # Find the maximum value in each row
+    m = np.max(A, axis=1, keepdims=True)
+    # Subtract the maximum for numerical stability
+    e = np.exp(A - m)
+    # Calculate the sum of the exponents in each row
+    s = np.sum(e, axis=1, keepdims=True)
+    # Normalize each row
+    return e/s
 
 
 # STUDENT:
@@ -96,7 +104,20 @@ def cross_entropy(A: np.ndarray, Y: np.ndarray) -> float:
     Complexity: O(B · K) time and memory
     References: SPEC_A2 §6.5, §6.9, §6.10; A-26
     """
-    raise NotImplementedError
+    # Find the maximum value in each row
+    m = np.max(A, axis=1, keepdims=True)
+
+    # Calculating the Log-Sum-Exp
+    lse = m + np.log(np.sum(np.exp(A - m), axis=1, keepdims=True))
+
+    # Remove the extra dimension: (B, 1) -> (B,)
+    lse = lse.squeeze(axis=1)
+
+    # Calculate the dot product of Y and A for each row
+    dot = np.sum(Y * A, axis=1)
+
+    # Calculating the Average Cross-Entropy
+    return float(np.mean(lse - dot))
 
 
 # STUDENT:
@@ -116,7 +137,21 @@ def forward(params: MLPParams, X: np.ndarray) -> ForwardCache:
     Complexity: O(B · (d · n_h + n_h · K)) time, O(B · (n_h + K)) memory
     References: SPEC_A2 §6.5, §6.9; A-26, OQ-42
     """
-    raise NotImplementedError
+    z1 = X @ params.W1 + params.b1
+
+    activation = params.activation
+    if activation == "tanh":
+        h = np.tanh(z1)
+    elif activation == "relu":
+        h = np.maximum(0, z1)
+    else:
+        raise ValueError(f"Unknown activation function: {activation}")
+
+    a = h @ params.W2 + params.b2
+
+    p = softmax(a)
+    return ForwardCache(X, z1, h, a, p)
+
 
 
 # STUDENT:
@@ -138,8 +173,46 @@ def backward(params: MLPParams, cache: ForwardCache, Y: np.ndarray) -> Gradients
     Complexity: O(B · (d · n_h + n_h · K)) time, O(d · n_h + n_h · K + B · n_h) memory
     References: SPEC_A2 §6.5, §6.9; A-26
     """
-    raise NotImplementedError
+    # Number of examples in a batch
+    b = cache.X.shape[0]
 
+    # Gradient with logits
+    # We only enter the multiplier 1/B here
+    g_a = (cache.P - Y) / b
+
+    # Second Layer
+    g_w2 = cache.H.T @ g_a
+    g_b2 = np.sum(g_a, axis=0)
+
+    # Propagate the gradient back to the hidden layer
+    g_h = g_a @ params.W2.T
+
+    # Derivative of the activation function
+    activation = params.activation
+
+    if activation == "tanh":
+        dphi = 1.0 - cache.H ** 2
+
+    elif activation == "relu":
+        dphi = (cache.Z1 > 0).astype(float)
+
+    else:
+        raise ValueError(f"Unknown activation function: {activation}")
+
+    # Gradient to the first layer
+    g_z1 = g_h * dphi
+
+    # First Layer
+    g_w1 = cache.X.T @ g_z1
+    g_b1 = np.sum(g_z1, axis=0)
+
+
+    return Gradients(
+        W1=g_w1,
+        b1=g_b1,
+        W2=g_w2,
+        b2=g_b2
+    )
 
 # STUDENT:
 def sgd_step(params: MLPParams, grads: Gradients, lr: float) -> MLPParams:
@@ -156,7 +229,12 @@ def sgd_step(params: MLPParams, grads: Gradients, lr: float) -> MLPParams:
     Complexity: O(d · n_h + n_h · K) time and memory
     References: SPEC_A2 §6.5, §6.9; A-26
     """
-    raise NotImplementedError
+
+    w1_new = params.W1 - lr * grads.W1
+    b1_new = params.b1 - lr * grads.b1
+    w2_new = params.W2 - lr * grads.W2
+    b2_new = params.b2 - lr * grads.b2
+    return MLPParams(w1_new, b1_new, w2_new, b2_new, params.activation)
 
 
 # ------------------------------------------------------------------ infrastructure (§6.9)
