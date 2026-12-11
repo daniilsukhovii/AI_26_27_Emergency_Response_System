@@ -4,7 +4,9 @@ Status: draft written by Claude Code (claude-opus-5-5) from `dev_notes/prompts/A
 (2026-12-09). Open questions OQ-34 … OQ-46 (§12): the student answered all of them (OQ-36 and
 OQ-40 with changes, OQ-44 with ablation 7 only if time permits, the others as proposed); these rules
 are binding. A later change to an answer updates this spec first. OQ-47 (added 2026-12-09 in a
-consistency check, D-23) is answered: option 3 (§4).
+consistency check, D-23) is answered: option 3 (§4). D-27 (2026-12-10) reduces the evaluation to
+fit the runtime of the team CSP: `--csp-node-limit 50`, fewer days, step 4 without the baseline
+re-run, and ablation 7 required (§2.5, §9).
 
 Sources (nothing else is normative): **[A2 §x]** = `docs/assignments/Assignment2.pdf` (has
 priority); **[A1 §x]** = `docs/assignments/Assignment1.pdf`; **SPEC §x** = `docs/SPEC.md` (frozen
@@ -288,7 +290,7 @@ The simulator receives the source object and calls only `release_until` (and, in
 
 | Use | Days | How they reach the code | Release rule |
 |---|---|---|---|
-| Simulation of an evaluation day (baseline, forecast mode, stress) | seed 73, split `evaluation`, days 0–29, scale 1.0 and 1.3 (A-29) | `GeneratorSource(73, "evaluation", k, scale)`, one per day ([P-README] "Create one generator per simulated day"); city from `data/a2_package/city/` | `release_until(t)` at the decision times of §4 |
+| Simulation of an evaluation day (baseline, forecast mode, stress) | seed 73, split `evaluation`, days 0–9 at scale 1.0 and days 0–4 at scale 1.3 (A-29, D-27) | `GeneratorSource(73, "evaluation", k, scale)`, one per day ([P-README] "Create one generator per simulated day"); city from `data/a2_package/city/` | `release_until(t)` at the decision times of §4 |
 | The same, as a check | the same days as CSV folders | `CsvReplaySource` of `data/generated/s73_eval_x{1.0,1.3}/ScenarioK/incidents.csv` | the same rule; test T-REL-EQ (§10.6) requires identical releases and outputs |
 | Training samples (features + targets) | seed 42, `training`, 96 days | offline, from the CSV folders of `data/generated/s42/` selected with `splits.csv` | features use only rows with `timestamp < t`, which is exactly what the simulator has released by t; targets use the later rows of the same historical day ([P-README] "A historical training day can supply a later outcome as a prediction target") |
 | Model selection | seed 42, `validation`, 24 days | offline as above; never used to fit weights or preprocessing | as above |
@@ -461,7 +463,7 @@ rule never triggers, so A1 positions are unchanged.
 | shift end | `e_j` | busy | nothing now; A-36 applies when the job or move ends |
 | drive-back end | arrival at `start_location` | — | `idle` (off duty) |
 | no route back | at a service end, move end or shift end | A* finds no route to `start_location` | stays where it is, `idle`, warning in the event log (OQ-07); A-23 a places it at `start_location` at its next shift start |
-| shift start | `s_j` | idle | position := `start_location` (A-23 a) (a no-op after a completed drive back) |
+| shift start | `s_j` | idle | position := `start_location` (A-23 a) (a no-op after a completed drive back); a responder still busy at `s_j` is not moved (OQ-49 a) |
 | shift start | `s_j` | still busy with a job of an earlier shift | not stated in the sources (**OQ-40 a**, accepted). **Decision:** the job is not interrupted (T-09); when it ends the responder is on duty, so the after-job rule of the mode applies (not A-36) |
 | day end | H | — | no dispatch at or after H (A-25); jobs, moves and drives in progress are finished; incidents still pending become "unhandled (end of day)" |
 
@@ -489,7 +491,8 @@ For shift j = `[s_j, e_j)` of responder r:
 ```
 t_back(r, j) = arrival at start_location of the drive that follows e_j (A-36), or
              = e_j if r is idle at start_location at e_j, or
-             = end of its last job if there is no route back (A-36)
+             = end of its last job, or of the move that follows it, if there is no route back (A-36, OQ-49 c)
+t_back(r, j) is capped at s_{j+1} (OQ-48 option 2 and its addition)
 overtime(r, j) = max(0, t_back(r, j) − e_j)                                                    [s]
 ```
 
@@ -1057,6 +1060,7 @@ the router or the source (§1.4); shortest paths come from its own `dijkstra_all
 
 | Code | Check | Source |
 |---|---|---|
+| W402 | A2 profile (OQ-49 b): a team departs later than the first decision time after the moment at which all its members could first leave together on duty (strict rule included), + EPS; informational. In forecast mode a W402 at a service end is expected: §4 (iv) plans only at ticks (OQ-50) | OQ-49, OQ-50 |
 | W403 | a departure is not at a decision time of A-24: `time` ∉ {kΔ} ∪ {shift boundaries} ∪ {free times of any responder in the reconstructed timeline} (∪ incident timestamps with `--event-timing incident`), with EPS | A-24, T-24 |
 | W404 | overtime: a shift has `overtime(r, j) > 0`; the message gives seconds and responder (informational; summed in the statistics) | A-36 |
 | W501 | (changed wording) no team of ≤ 2 in the roster covers `req(i)` | T-01, A-21 |
@@ -1145,8 +1149,9 @@ unchanged). Exit codes unchanged: 0, 1 (validation errors), 2 (input error).
 | **B-return** | team CSP, `--after-job return` | baseline (A-28) |
 | **L-forecast** | team CSP, `--after-job forecast --forecaster mlp --model data/models/forecast` | learning component |
 
-Every other setting is the default (τ = 0.5, `duty_rule overtime`, `event_timing tick`, Δ = 15 s).
-The baselines are run from the `a2-baseline` code (§1.3). All systems use the same days, the same
+Every other setting is the default (τ = 0.5, `duty_rule overtime`, `event_timing tick`, Δ = 15 s),
+except `--csp-node-limit 50` in every A2 evaluation run, ablations included (D-27; the default
+200 000 stays for A1). The baselines are run from the `a2-baseline` code (§1.3). All systems use the same days, the same
 workload, shifts and simulation rules ([P-README]).
 
 ### 9.2 Days, seeds and workload (A-29)
@@ -1155,8 +1160,11 @@ workload, shifts and simulation rules ([P-README]).
 |---|---|---|---|
 | training | `--seed 42 --training 96 --validation 24` | 96 | fit weights and preprocessing |
 | validation | same call | 24 | select settings (OQ-42), κ (OQ-43) |
-| evaluation | `--seed 73 --evaluation 30` | 30 | frozen evaluation, scale 1.0 |
-| stress | `--seed 73 --evaluation 30 --demand-scale 1.3` | 30 | frozen evaluation, scale 1.3; the model is not retrained |
+| evaluation | `--seed 73 --evaluation 30` | 30 generated; days 0–9 simulated (D-27) | frozen evaluation, scale 1.0 |
+| stress | `--seed 73 --evaluation 30 --demand-scale 1.3` | 30 generated; days 0–4 simulated (D-27) | frozen evaluation, scale 1.3 (stress check); the model is not retrained |
+
+D-27 changes A-29 (30 simulated days per scale) because of the runtime of the team CSP. The
+forecast cross-entropy (§9.3 item 5) is computed offline and still uses all 30 days of both scales.
 
 The training seed (`init_seed`, OQ-42) and the generator seeds are recorded in `provenance.json`
 and in the evaluation outputs, never as model inputs.
@@ -1178,9 +1186,11 @@ Per day and system, from `metrics.json`:
 
 The statistical method is not fixed by A-29 (**OQ-44**, accepted). **Decision:**
 
-* Paired by day: for each metric and pair (L − B), the 30 per-day differences; mean, standard
-  deviation, 95 % confidence interval `mean ± t_{29, 0.975} · sd / √30` (t = 2.045), and the number
-  of days on which L is better.
+* Paired by day: for each metric and pair (L − B), the n per-day differences (n = 10 at scale 1.0,
+  n = 5 at scale 1.3 and for the ablations; D-27); mean, standard deviation, 95 % confidence
+  interval `mean ± t_{n−1, 0.975} · sd / √n` (t = 2.262 for n = 10, 2.776 for n = 5), and the number
+  of days on which L is better. L comes from step 4 of §9.6, B from the per-day rows of step 2 for
+  the same days (D-27).
 * One table per scale with all metrics side by side, so that a gain in one metric is read next to
   its cost in another: response time vs overtime (forecast moves create drive time), % met vs
   response time (the average is over handled incidents only, A-09), 1-skill vs 2-skill, Critical vs
@@ -1196,9 +1206,11 @@ delay; CSV replay, OQ-39); (2) `--duty-rule strict` (A-23 option 2); (3) `--a1-k
 kernels (A-21 vs A-12, through A-32); (4) `--forecast-skill-weight none` (A-31 option 2 a).
 **Decision (OQ-44):** in addition, (5) `--forecaster hourly` and (6) `--forecaster persistence` in
 the after-job decision (does the MLP add anything over the simple forecasts in the decision, not only
-in CE?). Ablations 1–6 are run. (7) `--planner greedy` (team greedy, §5.6) is run **only if time
-permits**; the flag itself exists anyway (§5.6, OQ-45). Each ablation changes one setting of
-L-forecast or B-onsite and runs on the 30 evaluation days at scale 1.0.
+in CE?). (7) `--planner greedy` (team greedy, §5.6, OQ-45) instead of the team CSP; **required**
+(D-27): with `--csp-node-limit 50` most CSP calls stop at the limit, and ablation 7 shows what the
+search adds over greedy. Ablations 1–7 are run at scale 1.0 with `--csp-node-limit 50`. Ablations
+1–6 change one setting of L-forecast or B-onsite and run on evaluation days 0–4; ablation 7 runs on
+days 0–9 (D-27).
 
 ### 9.6 Commands to reproduce
 
@@ -1210,28 +1222,36 @@ python data/a2_package/incident_generator.py --seed 42 --training 96 --validatio
 python data/a2_package/incident_generator.py --seed 73 --evaluation 30 --output data/generated/s73_eval_x1.0
 python data/a2_package/incident_generator.py --seed 73 --evaluation 30 --demand-scale 1.3 --output data/generated/s73_eval_x1.3
 
-# 2. Baseline evaluation (M1 code; then copy the summaries to results/a2_baseline/ and set the tag a2-baseline)
-python src/experiments/evaluate.py --seed 73 --split evaluation --days 30 --demand-scale 1.0 \
-    --after-job on-site return --out outputs/a2_eval/baseline_x1.0
-python src/experiments/evaluate.py --seed 73 --split evaluation --days 30 --demand-scale 1.3 \
-    --after-job on-site return --out outputs/a2_eval/baseline_x1.3
+# 2. Baseline evaluation (M1 code at the tag a2-baseline; the two scales may run on different
+#    machines; --jobs only sets parallel processes; then copy the summaries to results/a2_baseline/)
+python src/experiments/evaluate.py --seed 73 --split evaluation --days 10 --demand-scale 1.0 \
+    --after-job on-site return --csp-node-limit 50 --jobs 5 --out outputs/a2_eval/baseline_x1.0
+python src/experiments/evaluate.py --seed 73 --split evaluation --days 5 --demand-scale 1.3 \
+    --after-job on-site return --csp-node-limit 50 --jobs 3 --out outputs/a2_eval/baseline_x1.3
 
 # 3. Training and selection (M2)
 python src/experiments/train_forecast.py --days data/generated/s42 --out data/models/forecast --init-seed 0
 
-# 4. Frozen evaluation (model files unchanged; their SHA-256 values are recorded)
-python src/experiments/evaluate.py --seed 73 --split evaluation --days 30 --demand-scale 1.0 \
-    --after-job on-site return forecast --model data/models/forecast --out outputs/a2_eval/x1.0
-python src/experiments/evaluate.py --seed 73 --split evaluation --days 30 --demand-scale 1.3 \
-    --after-job on-site return forecast --model data/models/forecast --out outputs/a2_eval/x1.3
+# 4. Frozen evaluation (model files unchanged; their SHA-256 values are recorded). Only the
+#    forecast mode runs; the summary pairs it with the baseline rows of step 2 (--baseline, added
+#    in M2). T-BASEFREEZE (days 0 and 1) checks that the baseline is unchanged (D-27).
+python src/experiments/evaluate.py --seed 73 --split evaluation --days 10 --demand-scale 1.0 \
+    --after-job forecast --model data/models/forecast --csp-node-limit 50 \
+    --baseline outputs/a2_eval/baseline_x1.0 --out outputs/a2_eval/x1.0
+python src/experiments/evaluate.py --seed 73 --split evaluation --days 5 --demand-scale 1.3 \
+    --after-job forecast --model data/models/forecast --csp-node-limit 50 \
+    --baseline outputs/a2_eval/baseline_x1.3 --out outputs/a2_eval/x1.3
 python src/experiments/forecast_eval.py --days data/generated/s73_eval_x1.0 --model data/models/forecast \
     --out outputs/a2_eval/forecast_ce_x1.0.md
 python src/experiments/forecast_eval.py --days data/generated/s73_eval_x1.3 --model data/models/forecast \
     --out outputs/a2_eval/forecast_ce_x1.3.md
 
-# 5. Ablations (example: A-24 option 2, CSV replay)
-python src/experiments/evaluate.py --source csv --days-dir data/generated/s73_eval_x1.0 \
-    --after-job forecast --model data/models/forecast --event-timing incident --out outputs/a2_eval/abl_timing
+# 5. Ablations at scale 1.0 (example: A-24 option 2, CSV replay, days 0-4; then ablation 7, days 0-9)
+python src/experiments/evaluate.py --source csv --days-dir data/generated/s73_eval_x1.0 --days 5 \
+    --after-job forecast --model data/models/forecast --event-timing incident --csp-node-limit 50 \
+    --out outputs/a2_eval/abl_timing
+python src/experiments/evaluate.py --seed 73 --split evaluation --days 10 --demand-scale 1.0 \
+    --after-job on-site --planner greedy --out outputs/a2_eval/abl_greedy
 
 # 6. A1 regression (must equal results/ byte for byte, both kernel modes; OQ-36)
 for s in 1 2 3; do python src/run.py --scenario data/Scenarios/Scenario$s; done
@@ -1434,7 +1454,9 @@ input arrays; 200 SGD steps on a fixed batch lower the loss.
   JSON files.
 * T-27 (§10.9): a loaded model gives identical forecasts and identical `metrics.json`.
 * **T-BASEFREEZE:** after M2, B-onsite and B-return on evaluation days 0 and 1 reproduce the
-  `per_day.csv` rows stored in `results/a2_baseline/` byte for byte.
+  `per_day.csv` rows stored in `results/a2_baseline/` byte for byte, with the settings of the
+  stored baseline run (D-27: `--csp-node-limit 50`). Opt-in with `ERP_BASEFREEZE=1`; skipped with a
+  reason while `results/a2_baseline/` is missing (OQ-49 d).
 
 ### 10.14 A1 regression (`tests/test_a1_regression.py`)
 
@@ -1466,6 +1488,7 @@ unchanged (§1.3).
 | A-35 W = 1 800 s | §6.4 |
 | A-36 drive back after the shift, overtime | §3.3, §3.5, W404, T-23, T-25 |
 | D-22 hidden code | §2.6, L-AST1/2 |
+| D-27 node limit 50, evaluation days, step 4, ablation 7 | §2.5, §9.1, §9.2, §9.4, §9.5, §9.6 |
 | OQ-25 E204 replacement | §7.2 (OQ-34) |
 
 ---
@@ -1488,6 +1511,8 @@ unchanged (§1.3).
 | OQ-45 | How is the greedy planner adapted to teams? | §5.6: incumbent = earliest service start over all teams; comparison = all members free now, no reservations | accepted | §5.6 |
 | OQ-46 | Does the cost contain anything beyond A1's 4 components (overtime, team size)? | no: arrival := service start; overtime reported only; single responders win exact ties | accepted | §5.3 |
 | OQ-47 | How do the five A1 test calls of `simulate` with the A1 signature keep working under §4, L-AST3 and §1.4? | option 3: A2 loop `simulate_day`; A1 wrapper `simulate`; `CsvReplaySource` in `replay.py` | accepted: option 3 | §1.1, §1.3, §1.4, §2.4, §4, §10, §10.12 |
+| OQ-49 | Edge cases from the A2 validator; T-BASEFREEZE runtime | (a) OQ-40 a holds; (b) validator's W402; (c) end of the move, capped; (d) opt-in | accepted | §3.2, §3.5, §7.3, §10.13 |
+| OQ-50 | Does the planner plan at service ends in forecast mode (W402)? | no: keep §4 (iv); such W402 are expected | accepted: option 2 | §4, §7.3 |
 
 ---
 

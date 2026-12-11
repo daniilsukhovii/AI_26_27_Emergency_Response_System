@@ -1,16 +1,25 @@
-"""Multi-day evaluation of the A2 baselines (SPEC_A2 §9; A-28, A-29). Harness only.
+"""Multi-day evaluation of the A2 baselines and the forecast mode (SPEC_A2 §9; A-28, A-29, D-27). Harness only.
 
     python src/experiments/evaluate.py --seed 73 --split evaluation --days 30 --demand-scale 1.0 \
         --after-job on-site return --out outputs/a2_eval/baseline_x1.0
     python src/experiments/evaluate.py --source csv --days-dir data/generated/s73_eval_x1.0 \
         --after-job on-site return --event-timing incident --out outputs/a2_eval/abl_timing
+    python src/experiments/evaluate.py --seed 73 --split evaluation --days 10 --demand-scale 1.0 \
+        --after-job forecast --model data/models/forecast --csp-node-limit 50 \
+        --baseline outputs/a2_eval/baseline_x1.0 --out outputs/a2_eval/x1.0
 
-Runs N days × systems (one system per --after-job mode; M1: on-site, return) through
+Runs N days × systems (one system per --after-job mode: on-site, return, forecast) through
 ``release.GeneratorSource`` (one generator per simulated day) or CSV replay of the generated
 folders, and writes ``per_day.csv`` (one row per day × system, the metrics of SPEC_A2 §8.3) and
 ``summary.md`` (SPEC_A2 §9.4: per-system means and paired per-day differences with a 95 %
 t-interval and win counts). ``splits.csv`` only selects the folders (A-30 b); I025 / I026 are
 checked here. Both sources give the same per_day.csv (T-REL-EQ).
+
+M2: ``--after-job forecast`` (system L-forecast) loads the frozen model (``--model``,
+``--forecaster``, ``--forecast-skill-weight``) and records the SHA-256 of its 6 files. With
+``--baseline DIR`` (D-27) the baseline per_day.csv of step 2 is read instead of re-running B-onsite
+and B-return; its days, source, demand scale and csp_node_limit must match this run (checked
+before any simulation), and summary.md pairs L-forecast with both baselines by day (§9.4).
 """
 from __future__ import annotations
 
@@ -19,6 +28,7 @@ import csv
 import filecmp
 import io
 import math
+import re
 import shlex
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -39,12 +49,15 @@ from run import DEFAULT_CITY, RunResult, run_generator, run_scenario  # noqa: E4
 
 SPLITS = ("training", "validation", "evaluation")
 M1_AFTER_JOB = ("on-site", "return")
-SYSTEM_NAMES = {"on-site": "B-onsite", "return": "B-return"}
+AFTER_JOB = M1_AFTER_JOB + ("forecast",)
+SYSTEM_NAMES = {"on-site": "B-onsite", "return": "B-return", "forecast": "L-forecast"}
+DEFAULT_MODEL = REPO / "data" / "models" / "forecast"
 # direction of "better" per metric for the win counts (SPEC_A2 §9.4); others are not counted
 LOWER_IS_BETTER = ("avg_response", "avg_response_1skill", "avg_response_2skill", "n_late",
                    "overtime_total", "overtime_shifts", "overtime_max", "missed_by_class.",
                    "n_unhandled_by_reason.")
 HIGHER_IS_BETTER = ("n_handled", "pct_met", "pct_met_1skill", "pct_met_2skill", "pct_critical_met")
+BASELINE_SYSTEMS = ("B-onsite", "B-return")
 
 
 # ------------------------------------------------------------------ day folders (I025, I026)
@@ -323,7 +336,11 @@ def _day_task(task: tuple) -> dict[str, object]:
         res: RunResult = run_scenario(folder, out, cfg)
     else:
         res = run_generator(seed, split, k, scale, out, cfg)
-    return {"system": sname, "day": k, **flatten_metrics(_metrics_of(res))}
+    row: dict[str, object] = {"system": sname, "day": k, **flatten_metrics(_metrics_of(res))}
+    if "forecast_decisions" in row:                                # forecast mode only (§9.4)
+        dec, away = row["forecast_decisions"], row["forecast_away"]
+        row["forecast_away_share"] = away / dec if dec else None    # type: ignore[operator]
+    return row
 
 
 # ------------------------------------------------------------------ main
@@ -335,9 +352,11 @@ def build_parser() -> argparse.ArgumentParser:
         Returns the ArgumentParser; parse errors exit with status 2.
     Invariants
         --source generator (default): --seed, --split, --days, --demand-scale; --source csv:
-        --days-dir (+ --split, --days to choose folders). --after-job takes one or more M1 modes.
-        --jobs N (default 1) runs the days in N processes (D-25 (1)).
-    References: SPEC_A2 §9.6, §8.4; D-25
+        --days-dir (+ --split, --days to choose folders). --after-job takes one or more of
+        on-site, return, forecast. --jobs N (default 1) runs the days in N processes (D-25 (1)).
+        M2: --model (default data/models/forecast of the repository), --forecaster,
+        --forecast-skill-weight, --baseline DIR (D-27).
+    References: SPEC_A2 §9.6, §8.4; D-25, D-27
     """
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--source", choices=("generator", "csv"), default="generator")
@@ -346,7 +365,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--days", type=int, default=None, help="number of days (day indices 0..N-1)")
     ap.add_argument("--demand-scale", type=float, default=1.0)
     ap.add_argument("--days-dir", type=Path, default=None, help="--source csv: generated folder with splits.csv")
-    ap.add_argument("--after-job", nargs="+", choices=M1_AFTER_JOB, default=["on-site", "return"])
+    ap.add_argument("--after-job", nargs="+", choices=AFTER_JOB, default=["on-site", "return"])
     ap.add_argument("--planner", choices=("csp", "greedy"), default="csp")
     ap.add_argument("--a1-kernels", action="store_true")
     ap.add_argument("--duty-rule", choices=("overtime", "strict"), default="overtime")
@@ -356,6 +375,11 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--no-validate", action="store_true")
     ap.add_argument("--jobs", type=int, default=1,
                     help="days run in this many parallel processes (D-25 (1)); output unchanged")
+    ap.add_argument("--model", type=Path, default=DEFAULT_MODEL, help="M2: frozen model folder")
+    ap.add_argument("--forecaster", choices=("mlp", "hourly", "persistence"), default="mlp")
+    ap.add_argument("--forecast-skill-weight", choices=("share", "none"), default="share")
+    ap.add_argument("--baseline", type=Path, default=None,
+                    help="M2 (D-27): folder of the baseline evaluation (per_day.csv, summary.md)")
     ap.add_argument("--out", type=Path, required=True)
     return ap
 
@@ -383,6 +407,8 @@ def main(argv: list[str] | None = None) -> int:
         ap.error("--event-timing incident is accepted only with --source csv (OQ-39)")
     if ns.jobs < 1:
         ap.error("--jobs must be >= 1")
+    if ns.baseline is not None and ns.after_job != ["forecast"]:
+        ap.error("--baseline pairs the forecast mode with the stored baselines: use --after-job forecast only (D-27)")
     try:
         base_cfg = Config(planner=ns.planner, kernels="a1" if ns.a1_kernels else "team",
                           duty_rule=ns.duty_rule, event_timing=ns.event_timing, tick=ns.tick,
@@ -396,7 +422,34 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     n_days = len(folders) if folders is not None else ns.days
     systems = [SYSTEM_NAMES[m] for m in ns.after_job]
-    tasks = [(sname, k, replace(base_cfg, after_job=mode), folders[k] if folders is not None else None,
+    src_txt = (f"CSV replay of {ns.days_dir}, split {ns.split}" if folders is not None else
+               f"generator seed {ns.seed}, split {ns.split}, days 0-{n_days - 1}, demand scale {ns.demand_scale}")
+    baseline_rows: list[dict[str, object]] = []
+    if ns.baseline is not None:                                    # D-27: checked before any run
+        try:
+            baseline_rows = read_baseline(ns.baseline, f"Source: {src_txt}", list(range(n_days)),
+                                          base_cfg.csp_node_limit)
+        except ValueError as exc:
+            print(f"baseline mismatch: {exc}", file=sys.stderr)
+            return 2
+    model_lines: list[str] = []
+    if "forecast" in ns.after_job:
+        from erp.forecast import model_digest
+        try:
+            combined, per = model_digest(ns.model)
+        except OSError as exc:
+            print(f"input error I027: model file missing: {exc}", file=sys.stderr)
+            return 2
+        model_lines = [f"Model: {ns.model} (forecaster {ns.forecaster}, skill weight "
+                       f"{ns.forecast_skill_weight}); SHA-256 of the 6 files: {combined}"]
+        model_lines += [f"  {per[n]}  {n}" for n in per]
+
+    def cfg_of(mode: str) -> Config:
+        if mode != "forecast":
+            return replace(base_cfg, after_job=mode)
+        return replace(base_cfg, after_job="forecast", model_dir=ns.model, forecaster=ns.forecaster,
+                       forecast_skill_weight=ns.forecast_skill_weight)
+    tasks = [(sname, k, cfg_of(mode), folders[k] if folders is not None else None,
               ns.seed, ns.split, ns.demand_scale, ns.out / "runs" / sname / f"day{k}")
              for mode, sname in zip(ns.after_job, systems) for k in range(n_days)]
     rows: list[dict[str, object]] = []
@@ -405,14 +458,148 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{row['system']} day {row['day']}: handled {row['n_handled']}/{row['n_total']}", file=sys.stderr)
     ns.out.mkdir(parents=True, exist_ok=True)
     (ns.out / "per_day.csv").write_text(per_day_csv(rows), encoding="utf-8")
-    src_txt = (f"CSV replay of {ns.days_dir}, split {ns.split}" if folders is not None else
-               f"generator seed {ns.seed}, split {ns.split}, days 0-{n_days - 1}, demand scale {ns.demand_scale}")
     header = [f"Source: {src_txt}", f"Configuration: {base_cfg.describe()}; {base_cfg.describe_a2()}",
               "Command: python src/experiments/evaluate.py "
-              + " ".join(shlex.quote(a) for a in _without_jobs(argv or sys.argv[1:]))]
-    (ns.out / "summary.md").write_text(summary_markdown(rows, systems, header), encoding="utf-8")
+              + " ".join(shlex.quote(a) for a in _without_jobs(argv or sys.argv[1:]))] + model_lines
+    if ns.baseline is not None:
+        header.append(f"Baseline: {ns.baseline} (per_day.csv rows of {', '.join(BASELINE_SYSTEMS)}, D-27)")
+        text = summary_with_baseline(baseline_rows + rows, list(BASELINE_SYSTEMS), systems, header)
+    else:
+        text = summary_markdown(rows, systems, header)
+    (ns.out / "summary.md").write_text(text, encoding="utf-8")
     print(f"wrote {ns.out / 'per_day.csv'} and {ns.out / 'summary.md'}")
     return 0
+
+
+# ------------------------------------------------------------------ --baseline (D-27)
+
+def _parse_cell(text: str) -> object:
+    """Inverse of _cell for per_day.csv values: "" -> None, true/false -> bool, numbers."""
+    if text == "":
+        return None
+    if text in ("true", "false"):
+        return text == "true"
+    try:
+        return int(text)
+    except ValueError:
+        pass
+    try:
+        return float(text)
+    except ValueError:
+        return text
+
+
+def read_per_day_csv(path: Path) -> list[dict[str, object]]:
+    """Rows of a per_day.csv written by per_day_csv, with typed values.
+
+    Contract
+        path: the file. Returns one dict per row (system, day and the metric columns; empty
+        cells become None, "true"/"false" bools, numbers int or float). Raises OSError if the
+        file cannot be read, ValueError if "system" or "day" is missing.
+    Invariants
+        Floats are written as repr, so the values round-trip exactly.
+    References: SPEC_A2 §9.6; D-27
+    """
+    with Path(path).open(newline="", encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    out = []
+    for r in rows:
+        if "system" not in r or "day" not in r:
+            raise ValueError(f"{path}: columns system and day are required")
+        out.append({k: (v if k == "system" else int(v) if k == "day" else _parse_cell(v)) for k, v in r.items()})
+    return out
+
+
+def read_baseline(directory: Path, source_line: str, days: Sequence[int], csp_node_limit: int
+                  ) -> list[dict[str, object]]:
+    """The B-onsite and B-return rows of a baseline evaluation, checked against this run (D-27).
+
+    Contract
+        directory: output folder of the baseline evaluate.py run (per_day.csv, summary.md);
+        source_line: this run's "Source: …" line (source, seed, split, days, demand scale);
+        days: this run's day indices; csp_node_limit: this run's limit. Returns the baseline
+        rows of B-onsite and B-return for exactly these days, in system then day order.
+        Raises ValueError if a file is missing or unreadable, the Source line differs, the
+        csp_node_limit of the baseline's Configuration line differs, or the days of either
+        baseline system differ from ``days``.
+    Invariants
+        Only per_day.csv rows of step 2 are paired with L-forecast; the baseline is never
+        re-run here (T-BASEFREEZE checks that it is unchanged).
+    References: SPEC_A2 §9.1, §9.4, §9.6; D-27
+    """
+    directory = Path(directory)
+    per_day, summary = directory / "per_day.csv", directory / "summary.md"
+    for f in (per_day, summary):
+        if not f.is_file():
+            raise ValueError(f"{f} is missing")
+    lines = summary.read_text(encoding="utf-8").splitlines()
+    src = [ln for ln in lines if ln.startswith("Source: ")]
+    conf = [ln for ln in lines if ln.startswith("Configuration: ")]
+    if len(src) != 1 or len(conf) != 1:
+        raise ValueError(f"{summary}: no unique Source / Configuration line")
+    if src[0] != source_line:
+        raise ValueError(f"source, days or demand scale differ: baseline {src[0]!r}, this run {source_line!r}")
+    m = re.search(r"\bcsp_node_limit=(\d+)\b", conf[0])
+    if m is None or int(m.group(1)) != csp_node_limit:
+        got = None if m is None else int(m.group(1))
+        raise ValueError(f"csp_node_limit differs: baseline {got}, this run {csp_node_limit}")
+    rows = read_per_day_csv(per_day)
+    out: list[dict[str, object]] = []
+    for sname in BASELINE_SYSTEMS:
+        mine = sorted((r for r in rows if r["system"] == sname), key=lambda r: int(r["day"]))   # type: ignore[arg-type]
+        got_days = [int(r["day"]) for r in mine]                                               # type: ignore[arg-type]
+        if got_days != list(days):
+            raise ValueError(f"days of {sname} differ: baseline {got_days}, this run {list(days)}")
+        out.extend(mine)
+    return out
+
+
+def summary_with_baseline(rows: Sequence[Mapping[str, object]], baselines: Sequence[str],
+                          systems: Sequence[str], header: Sequence[str]) -> str:
+    """summary.md of step 4 (D-27): every system next to the baselines, paired by day with each.
+
+    Contract
+        rows: baseline rows plus this run's rows; baselines: ("B-onsite", "B-return");
+        systems: this run's systems (["L-forecast"]); header: provenance lines. Returns Markdown.
+    Invariants
+        One table of means with all systems side by side, then for every system S and baseline
+        B the paired per-day differences S − B (mean, sd, 95 % CI with t_{n−1, 0.975}, days on
+        which S is better), and the share of after-job decisions to a station other than the
+        responder's own base (§9.4).
+    References: SPEC_A2 §9.4; OQ-44, D-27
+    """
+    text = summary_markdown(rows, list(baselines) + list(systems), header).rstrip("\n")
+    # summary_markdown pairs every column with the first one; add the pairs with the other baselines
+    days = sorted({int(r["day"]) for r in rows})                                           # type: ignore[arg-type]
+    by = {(r["system"], int(r["day"])): r for r in rows}                                   # type: ignore[arg-type]
+    metrics = sorted({k for r in rows for k, v in r.items()
+                      if k not in ("system", "day") and (isinstance(v, (int, float)) and not isinstance(v, bool)
+                                                         or v is None)})
+    extra: list[str] = []
+    for base in baselines[1:]:
+        for other in systems:
+            extra += ["", f"## Paired differences: {other} − {base} (per day)", "",
+                      "| metric | n | mean | sd | 95 % CI | days better |", "|---|---|---|---|---|---|"]
+            for m in metrics:
+                a = [_num_or_none(by.get((base, d), {}).get(m)) for d in days]
+                b = [_num_or_none(by.get((other, d), {}).get(m)) for d in days]
+                pd = paired_differences(a, b)
+                wins = [_better(m, x, y) for x, y in zip(a, b) if x is not None and y is not None]
+                win_txt = "-" if not wins or wins[0] is None else str(sum(bool(w) for w in wins))
+                ci = "n/a" if pd["lo"] is None else f"[{_num(pd['lo'], 3)}, {_num(pd['hi'], 3)}]"
+                extra.append(f"| {m} | {pd['n']} | {_num(pd['mean'], 3)} | {_num(pd['sd'], 3)} | {ci} | {win_txt} |")
+    for sname in systems:
+        dec = sum(int(r.get("forecast_decisions") or 0) for r in rows if r["system"] == sname)     # type: ignore[arg-type]
+        away = sum(int(r.get("forecast_away") or 0) for r in rows if r["system"] == sname)         # type: ignore[arg-type]
+        if dec:
+            extra += ["", f"## After-job stations of {sname}", "",
+                      f"Decisions to a station other than the responder's own base: {away} of {dec} "
+                      f"({100.0 * away / dec:.1f} %)"]
+    return text + "\n" + "\n".join(extra) + "\n"
+
+
+def _num_or_none(v: object) -> float | None:
+    return None if v is None or isinstance(v, bool) or not isinstance(v, (int, float)) else float(v)
 
 
 def _without_jobs(argv: Sequence[str]) -> list[str]:

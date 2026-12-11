@@ -98,6 +98,40 @@ python src/experiments/timing.py
 | `--tick` | `15` | tick length Δ in s |
 | `--jobs` (evaluate.py) | `1` | days in N parallel processes (D-25 (1)); output independent of N |
 
+### Assignment 2 (milestone M2: learned zone forecast, `docs/SPEC_A2.md` §6)
+
+M2 adds the learned zone forecast and `--after-job forecast`: a responder that finishes a job on
+duty drives to the station of its own type with the smallest expected travel time to the
+forecast demand (A-31). The five MLP kernels in `src/erp/mlp.py` (`softmax`, `cross_entropy`,
+`forward`, `backward`, `sgd_step`) are student kernels; until they exist, training and the `mlp`
+forecaster raise `NotImplementedError` (the `hourly` and `persistence` forecasters work without
+them). Every A2 evaluation run uses `--csp-node-limit 50` (D-27).
+
+```bash
+# 3. training and selection (writes data/models/forecast/: 6 model files + training_log.json + provenance.json)
+python src/experiments/train_forecast.py --days data/generated/s42 --out data/models/forecast --init-seed 0 \
+    --generator-command "python data/a2_package/incident_generator.py --seed 42 --training 96 --validation 24 --output data/generated/s42"
+# 4. frozen evaluation: forecast mode only, paired with the stored baseline rows (D-27)
+python src/experiments/evaluate.py --seed 73 --split evaluation --days 10 --demand-scale 1.0 \
+    --after-job forecast --model data/models/forecast --csp-node-limit 50 \
+    --baseline outputs/a2_eval/baseline_x1.0 --out outputs/a2_eval/x1.0
+python src/experiments/forecast_eval.py --days data/generated/s73_eval_x1.0 --model data/models/forecast \
+    --out outputs/a2_eval/forecast_ce_x1.0.md
+# one day in forecast mode (the hourly forecaster needs no trained weights, only the model folder)
+python src/run.py --generator --seed 73 --split evaluation --day 0 --after-job forecast \
+    --forecaster hourly --planner greedy --out outputs/forecast_day0
+# T-BASEFREEZE (opt-in, OQ-49 d): B-onsite / B-return on days 0 and 1 equal results/a2_baseline/
+ERP_BASEFREEZE=1 ERP_BASEFREEZE_JOBS=4 python -m pytest tests/test_basefreeze.py
+```
+
+| M2 flag | Values (default first) | Meaning |
+|---|---|---|
+| `--after-job forecast` | — | after-job move to the station s*(r, F) of A-31 (run.py, evaluate.py) |
+| `--model` | `data/models/forecast` | frozen model folder (§6.8, check I027) |
+| `--forecaster` | `mlp`, `hourly`, `persistence` | the forecast used in the station choice (ablations 5, 6) |
+| `--forecast-skill-weight` | `share`, `none` | A-31 option 2 b / 2 a (ablation 4) |
+| `--baseline DIR` (evaluate.py) | — | pair L-forecast with the per_day.csv rows of a stored baseline run (D-27) |
+
 ## Results
 
 `results/` (tracked by git) holds the reference outputs: `results/sensitivity.md` and
@@ -142,7 +176,13 @@ src/erp/greedy.py              greedy baseline / CSP incumbent
 src/erp/simulate.py            event-driven rolling-horizon simulation
 src/erp/validate.py            plan validator                        (independent of the planner)
 src/erp/stats.py, output.py    statistics and writers
+src/erp/zones.py               A2: 9 zones by travel time station -> node (A-27)
+src/erp/features.py            A2: features, target, dataset, hourly mean, persistence (§6.3–§6.10)
+src/erp/mlp.py                 A2: numpy MLP                         (student kernels + training, save / load)
+src/erp/forecast.py            A2: forecaster, station choice (A-31), forecast after-job policy
 src/experiments/sensitivity.py sensitivity analysis
+src/experiments/evaluate.py    A2: multi-day evaluation, --baseline pairing (§9)
+src/experiments/train_forecast.py, forecast_eval.py   A2: training / forecast cross-entropy (§6.6, §9.3)
 tests/                         SPEC §8 tests, fixtures, reference implementations
 ```
 

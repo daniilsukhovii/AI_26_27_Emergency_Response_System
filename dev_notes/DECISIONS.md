@@ -18,6 +18,8 @@
 | D-24 | Docstring format for A2 code | accepted | — |
 | D-25 | Runtime of the CSP planner on 12-hour A2 days | accepted: Options (1), (2), and (3) have been selected. | — |
 | D-26 | The --jobs test compared two different --out paths | accepted: option 3 | — |
+| D-27 | Evaluation scope and CSP node limit for the A2 runs | accepted | — |
+| D-28 | Migration leftovers AQ-21 … AQ-24 closed | accepted: option 1 for each | — |
 
 ***
 ## D-01 — Under-specified "return to base" mode (decision #2)
@@ -497,7 +499,7 @@ Change:
   1. `CLAUDE.md`: Prohibit the import and execution of hidden modules and functions from
      the R1 list. Only `IncidentGenerator(...)` and `release_until(t)`
      are allowed in the simulation harness.
-  2. `SPEC_A2.md`: leak test — `src/` does not import hidden modules.
+  2. `../docs/SPEC_A2.md`: leak test — `src/` does not import hidden modules.
   3. Report, LLM page: mention this case and what from it made it into the report.
 
 Decision: accepted
@@ -564,7 +566,7 @@ Phase: A2-3 M1 build, before the baseline evaluation (§9.6 step 2)
 
 Date: 2026-12-09
 
-Who: drafted by Claude Code (claude-opus-5-5), M1 build (`dev_notes/prompts/A2/03_m1_build.md`); decision: —
+Who: drafted by Claude Code (claude-opus-5-5), M1 build (`dev_notes/prompts/A2/03_m1_build.md`); decision: Daniil Sukhovii
 
 How found: `src/experiments/timing.py` (portion 8), report in `outputs/a2_timing.md`
   (git-ignored). Evaluation days 0 and 1 (seed 73), scales 1.0 and 1.3, `--after-job on-site`,
@@ -638,6 +640,72 @@ Change: the test runs both evaluations with `--out out` from `<tmp>/j1` and `<tm
   is changed.
 
 Decision: accepted: option 3
+***
+## D-27 — Evaluation scope and CSP node limit for the A2 runs
+
+Phase: A2-3 M1, after the tag a2-baseline, before the baseline evaluation (SPEC_A2 §9.6 step 2)
+
+Date: 2026-12-10
+
+Who: drafted by Claude (claude.ai chat, Claude Opus 5.5); decision: Daniil Sukhovii
+
+How found: `src/experiments/timing.py --modes team --days 0 --scales 1.0 1.3 --csp-node-limit 50 200
+  --limit 1200 --jobs 4` with the team kernels (ASUS TUF F15, 2026-12-10), report
+  `outputs/a2_speed/team.md`; the six validator runs of 03b (`03b_validator_a2_answer.md`).
+
+Context: D-25 (3) left the node limit of the A2 runs to this measurement. No run finished within
+  20 min; day lengths extrapolated from the simulation time reached (lower bounds):
+    limit  50, scale 1.0: ≈ 36 min per day, 53 % of the calls hit the limit, p99 call 3.8 s
+    limit  50, scale 1.3: ≥ 65 min per day, 82 % hit the limit, p99 call 4.7 s
+    limit 200, scale 1.0: ≈ 68 min per day, 43 % hit the limit, p99 call 20.8 s
+    limit 200, scale 1.3: ≥ 90 min per day, 70 % hit the limit, p99 call 14.5 s
+  03b, evaluation day 0, limit 50: on-site ≈ 29 min, return ≈ 45 min, strict ≈ 47 min. The plan
+  of SPEC_A2 §9 (30 days, both scales, forecast mode, ablations 1–6) needs ≈ 150 core-hours at
+  limit 50; about 34 h remain before the deadline, and M2 is not built yet.
+
+Analysis: Limit 200 doubles the time and still hits the limit in 43–70 % of the calls; limit 50 is
+  the largest that fits. Fewer days widen the confidence intervals (t = 2.262 for 10 days instead
+  of 2.045 for 30) but keep the paired design. Step 4 re-ran on-site and return although the M1
+  code is frozen; T-BASEFREEZE (days 0 and 1) already checks that the baseline is unchanged.
+  Ablation 7 costs minutes and shows what the search adds when most calls stop at the limit.
+
+Change:
+  1. `--csp-node-limit 50` in every A2 evaluation run, ablations included; the default 200 000
+     stays (A1).
+  2. Scale 1.0: evaluation days 0–9; scale 1.3: days 0–4 (stress check); ablations 1–6 at
+     scale 1.0 on days 0–4; ablation 7 on days 0–9. The forecast cross-entropy (offline) still
+     uses all 30 days of both scales. Changes A-29 (30 days).
+  3. Step 4 runs only `--after-job forecast`; its summary pairs it with the baseline rows of
+     step 2 (`--baseline`, added in M2). T-BASEFREEZE replaces the full re-run.
+  4. Ablation 7 (`--planner greedy`) is required.
+  5. The baseline runs from the tag a2-baseline in parallel: scale 1.0 on the ASUS TUF
+     (`--jobs 5`), scale 1.3 on the ASUS Vivobook (`--jobs 3`).
+  6. SPEC_A2 header, §2.5, §9.1, §9.2, §9.4, §9.5, §9.6 and §11 updated.
+
+Decision: accepted
+***
+## D-28 — Migration leftovers AQ-21 … AQ-24 closed
+
+Phase: A2-4, before submission
+
+Date: 2026-12-11
+
+Who: drafted by Claude (claude.ai chat, Claude Opus 5.5); decision: Daniil Sukhovii
+
+Context: `ACTIVEQUEUE.md` held four items from the A2-0 migration (D-21), each with option 1 in
+  place since 2026-12-06: AQ-21 old-style ID references in code, tests, `docs/SPEC.md` and the
+  prompts; AQ-22 A1 paths in texts that may not change; AQ-23 template fields filled with
+  "— (not recorded in A1)"; AQ-24 "T-" used both for trap cases and for SPEC test IDs.
+
+Analysis: None of them affects code, tests or results. The ID mapping and the A1 paths are
+  explained in the note at the top of `docs/SPEC.md` and in `README.md`. Changing them would touch
+  frozen A1 texts, test assertions or verbatim prompt records shortly before the deadline.
+
+Change: AQ-21 … AQ-24 are closed with option 1 (kept as they are) and removed from
+  `ACTIVEQUEUE.md`; their full text stays in the git history.
+
+Decision: accepted: option 1 for AQ-21, AQ-22, AQ-23 and AQ-24
+
 ***
 ## D-999 — <Short name>
 

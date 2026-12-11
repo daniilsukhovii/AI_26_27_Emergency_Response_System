@@ -18,7 +18,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from erp.afterjob import policy_for
-from erp.config import Config, build_arg_parser, config_from_namespace
+from erp.config import Config, add_m2_arguments, build_arg_parser, config_from_namespace
 from erp.csp import csp_planner
 from erp.csp_team import team_csp_planner
 from erp.greedy import greedy_planner, greedy_team_planner
@@ -35,7 +35,8 @@ from erp.search import astar
 from erp.simulate import SimulationResult, as_team_planner, simulate_day
 from erp.stats import Statistics, StatisticsA2, compute_statistics, compute_statistics_a2, outcomes_from_timeline
 from erp.validate import (
-    load_plan_json, reconstruct_timeline, reconstruct_timeline_a2, validate_plan, validate_plan_a2,
+    dijkstra_all, load_plan_json, reconstruct_timeline, reconstruct_timeline_a2, validate_plan,
+    validate_plan_a2,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -77,12 +78,47 @@ def make_planner(cfg: Config) -> TeamPlanner:
     return team_csp_planner(cfg) if cfg.planner == "csp" else greedy_team_planner(cfg)
 
 
+def dijkstra_travel(net: RoadNetwork):
+    """Travel times u -> v from the validator's own Dijkstra, memoised per source node.
+
+    Contract
+        net: the road network. Returns travel(u, v) in s (inf = unreachable). Never raises
+        for nodes of the network.
+    Invariants
+        Used only for the validator's station travel times in forecast mode (SPEC_A2 §6.7,
+        §7.1), so the validator never uses the planner's router.
+    References: SPEC_A2 §6.7, §7.1
+    """
+    cache: dict = {}
+
+    def travel(u, v) -> float:
+        if u not in cache:
+            cache[u] = dijkstra_all(net, u)
+        return cache[u].get(v, float("inf"))
+    return travel
+
+
 def _pipeline(s: Scenario, source: IncidentSource, out_dir: Path, cfg: Config,
               from_generator: bool, warnings: tuple[str, ...]) -> RunResult:
     net = build_network(s, cfg)
     router = RouteCache(net, astar)
     planner = make_planner(cfg)
-    sim = simulate_day(s, net, cfg, planner, router, source, policy_for(cfg.after_job))
+    validator_policy = None
+    if cfg.after_job == "forecast":                        # M2 (SPEC_A2 §6.7, §7.1 item 3)
+        from erp import forecast as fc                     # harness: loads the frozen model
+        if s.shifts is None:
+            raise InputError("I027", "--after-job forecast needs an A2 day (shifts.csv)")
+        setup = fc.load_forecast(cfg, s)
+        cfg = replace(cfg, model_digest=setup.digest)
+        log = fc.ReleaseLog(source)
+        source = log                                       # type: ignore[assignment]
+        policy = fc.station_policy(fc.chooser_for(setup, s, router.travel_time, cfg.forecast_skill_weight),
+                                   log.before)
+        validator_policy = fc.validator_policy(
+            fc.chooser_for(setup, s, dijkstra_travel(net), cfg.forecast_skill_weight))
+    else:
+        policy = policy_for(cfg.after_job)
+    sim = simulate_day(s, net, cfg, planner, router, source, policy)
 
     out_dir = Path(out_dir)
     plan_path = out_dir / "plan.json"
@@ -103,15 +139,20 @@ def _pipeline(s: Scenario, source: IncidentSource, out_dir: Path, cfg: Config,
         if from_generator:                                 # the validator gets the released incidents
             s = replace(s, incidents=tuple(sorted(sim.released, key=lambda i: (i.timestamp, natural_key(i.id)))))
         if cfg.validate:
-            _, timeline, outcomes, overtime, issues = validate_plan_a2(s, net, cfg, load_plan_json(plan_path))
+            _, timeline, outcomes, overtime, issues = validate_plan_a2(
+                s, net, cfg, load_plan_json(plan_path), after_job_policy=validator_policy)
         else:
-            timeline, outcomes, overtime, _ = reconstruct_timeline_a2(s, net, cfg, list(sim.assignments))
+            timeline, outcomes, overtime, _ = reconstruct_timeline_a2(
+                s, net, cfg, list(sim.assignments), after_job_policy=validator_policy)
             issues = []
         st2 = compute_statistics_a2(s.incidents, outcomes, sim.unhandled, overtime)
         st = st2.base
         write_statistics(stats_path, format_statistics(st, cfg, net, issues, a2_block(st2, cfg)))
     metrics = metrics_dict(st2, sim.planner_calls, sim.csp_nodes_expanded, sim.csp_all_optimal, sim.moves,
                            issues if cfg.validate else None)
+    if cfg.after_job == "forecast":                        # M2 only; the M1 metrics.json is unchanged
+        metrics["forecast_decisions"] = sim.forecast_decisions
+        metrics["forecast_away"] = sim.forecast_away
     write_text(metrics_path, metrics_to_json(metrics))
     return RunResult(s, net, sim, st, tuple(issues), plan_path, stats_path, metrics_path, st2, warnings)
 
@@ -166,10 +207,11 @@ def build_run_parser() -> argparse.ArgumentParser:
         Returns an ArgumentParser; parse errors exit with status 2.
     Invariants
         Generator arguments: --seed, --split, --day, --demand-scale (default 1.0), --city,
-        --generator-dir; they are accepted only with --generator.
+        --generator-dir; they are accepted only with --generator. M2 flags (add_m2_arguments):
+        --after-job forecast, --model, --forecaster, --forecast-skill-weight.
     References: SPEC_A2 §8.4; SPEC §5.15
     """
-    p = build_arg_parser()
+    p = add_m2_arguments(build_arg_parser())
     g = p.add_argument_group("generator source (A2, with --generator)")
     g.add_argument("--seed", type=int, default=None)
     g.add_argument("--split", choices=SPLITS, default=None)

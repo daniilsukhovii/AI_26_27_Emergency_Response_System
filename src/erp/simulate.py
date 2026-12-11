@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import heapq
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Mapping
 
 from erp.afterjob import AfterJobPolicy, end_of_shift_destination, policy_for
@@ -52,6 +52,8 @@ class SimulationResult:
     moves: int = 0                        # after-job moves (return mode) started
     drives_back: int = 0                  # end-of-shift drives (A-36) started
     csp_limit_hits: int = 0               # planner calls that hit csp_node_limit
+    forecast_decisions: int = 0           # forecast mode: after-job decisions of on-duty responders
+    forecast_away: int = 0                # ... in which the station is not the responder's own base
 
 
 class _A1PlannerAdapter:
@@ -93,6 +95,15 @@ class _Resp:
     duty_index: int | None = None    # interval of its last departure (position rule)
     open_shift: int | None = None    # a shift that ended; its t_back is still unknown
     job_location: NodeId | None = None
+    job_finish: float | None = None  # service end F of the current job (forecast mode)
+
+
+@dataclass(frozen=True)
+class _PlanView:
+    """Planning view of a responder (position, free time) handed to build_problem."""
+    position: NodeId
+    free_at: float
+    duty_index: int | None
 
 
 
@@ -126,16 +137,25 @@ def simulate_day(s: Scenario, net: RoadNetwork, cfg: Config, planner: TeamPlanne
         incidents are "end of day". Deterministic for equal inputs.
         Overtime of shift j whose job ends after the next shift start s_{j+1} (OQ-48, option
         2): t_back(r, j) = s_{j+1}, so overtime(r, j) = s_{j+1} − e_j; with shifts [0, 1000)
-        and [1200, 5000) and a job from 900 to 1600, overtime(r, 0) = 200.
+        and [1200, 5000) and a job from 900 to 1600, overtime(r, 0) = 200. Every t_back is
+        capped at s_{j+1}, also for a drive back or a move still running then (OQ-48 addition
+        b) and for the end of a move without a route back (OQ-49 c).
+        Forecast mode (cfg.after_job "forecast", after_job = the StationPolicy of the model):
+        every service end F is a decision time for the after-job decision only (release up to
+        F, destination s*(r, F)); planning happens there only if it is also a decision time of
+        (i)–(iii), e.g. a responder becomes idle at F. The planner gets p.move_target[r] =
+        s*(r, now) for every responder, and a responder still on a job is planned as moving to
+        it after F (OQ-38). In the on-site and return modes nothing of this applies (A-28).
     Hints
         State transitions at equal times run in the order service ends, move ends, shift ends,
         drive-back ends, shift starts; responders in natural id order. Free means
         free_at <= t + EPS (SPEC §0).
     Complexity: O(#decision times · planner cost)
-    References: SPEC_A2 §3, §4, §5.7; SPEC §5.11; A-03, A-22 … A-25, A-30, A-36, OQ-36, OQ-37, OQ-47, OQ-48
+    References: SPEC_A2 §3, §4, §5.7, §6.7; SPEC §5.11; A-03, A-22 … A-25, A-30, A-31, A-36, OQ-36, OQ-37, OQ-38, OQ-47, OQ-48, OQ-49
     """
     a1_profile = s.shifts is None
     day_end = cfg.day_end
+    forecast = cfg.after_job == "forecast"
     incident_timing = a1_profile or cfg.event_timing == "incident"
     if incident_timing and not hasattr(source, "next_timestamp_after"):
         raise ValueError("incident event timing needs a CSV replay source (OQ-39)")
@@ -168,7 +188,7 @@ def simulate_day(s: Scenario, net: RoadNetwork, cfg: Config, planner: TeamPlanne
     released: list[Incident] = []
     pending: dict[str, Incident] = {}
     assignments: list[Assignment] = []
-    counters = {"planner_calls": 0, "moves": 0, "drives_back": 0}
+    counters = {"planner_calls": 0, "moves": 0, "drives_back": 0, "fc_decisions": 0, "fc_away": 0}
 
     def on_duty(st: _Resp, t: float) -> bool:
         return st.duty is None or is_on_duty(st.duty, t)
@@ -176,6 +196,8 @@ def simulate_day(s: Scenario, net: RoadNetwork, cfg: Config, planner: TeamPlanne
     def record_back(st: _Resp, t_back: float) -> None:
         if st.open_shift is not None:
             j = st.open_shift
+            if j + 1 < len(st.duty):                                     # type: ignore[arg-type]
+                t_back = min(t_back, st.duty[j + 1][0])                  # type: ignore[index]  # OQ-48 b, OQ-49 c
             overtime[(st.r.id, j)] = max(0.0, t_back - st.duty[j][1])    # type: ignore[index]
             st.open_shift = None
 
@@ -198,11 +220,13 @@ def simulate_day(s: Scenario, net: RoadNetwork, cfg: Config, planner: TeamPlanne
         _push(heap, st.free_at, "drive_end", st.r.id)
         log.append(f"t={t:g}: {st.r.id} drives back {where} -> {home}, arrives {st.free_at:g}")
 
-    def after_job_outcome(st: _Resp, loc: NodeId, f: float) -> tuple[str, NodeId, float, NodeId]:
+    def after_job_outcome(st: _Resp, loc: NodeId, f: float,
+                          planned: NodeId | None = None) -> tuple[str, NodeId, float, NodeId]:
         """(activity, position, free_at, intended destination) after a service end at f; the
-        planning model equals the executed rule in M1 (SPEC_A2 §3.4)."""
+        planning model equals the executed rule in M1 (SPEC_A2 §3.4). planned: the planning
+        destination of a forecast move that has not started (OQ-38)."""
         if a1_profile or on_duty(st, f):
-            dest = after_job.destination(st.r, loc, f)
+            dest = planned if planned is not None else after_job.destination(st.r, loc, f)
             kind = "moving"
         else:
             dest = end_of_shift_destination(st.r)                     # A-36
@@ -221,11 +245,16 @@ def simulate_day(s: Scenario, net: RoadNetwork, cfg: Config, planner: TeamPlanne
             if kind == "service_end":
                 loc = payload
                 st.job_location = None
+                st.job_finish = None
                 if not a1_profile and on_duty(st, te) and st.open_shift is not None:
                     # a job of shift j ended inside a later shift (OQ-48, option 2):
                     # t_back(r, j) = s_{j+1}, so overtime(r, j) = s_{j+1} - e_j
                     record_back(st, st.duty[st.open_shift + 1][0])          # type: ignore[index]
                 activity, pos, free, dest = after_job_outcome(st, loc, te)
+                if forecast and (a1_profile or on_duty(st, te)):
+                    counters["fc_decisions"] += 1
+                    if dest != st.r.start_location:
+                        counters["fc_away"] += 1
                 if activity == "idle":
                     if dest != loc:
                         log.append(f"t={te:g}: WARNING {rid} has no route from {loc} to {dest}; "
@@ -246,6 +275,8 @@ def simulate_day(s: Scenario, net: RoadNetwork, cfg: Config, planner: TeamPlanne
                     st.activity, st.free_at = "idle", te
                     if st.position == st.r.start_location and not a1_profile:
                         record_back(st, te)
+                    elif forecast and not a1_profile and st.open_shift is not None:
+                        record_back(st, te)          # a forecast move into the next shift (OQ-48 b)
                 else:
                     drive_back(st, te, st.position)
             elif kind in ("idle_end", "drive_end"):
@@ -265,9 +296,27 @@ def simulate_day(s: Scenario, net: RoadNetwork, cfg: Config, planner: TeamPlanne
                 if st.activity == "idle":
                     st.position = st.r.start_location                  # A-23 a
 
+    def forecast_view(t: float) -> tuple[dict[str, NodeId], dict[str, Any]]:
+        """move_target = s*(r, t) for every responder, and the planning view in which a
+        responder still on a job moves to its s*(r, t) after F (OQ-38, SPEC_A2 §3.4)."""
+        targets = {rid: after_job.destination(st.r, st.r.start_location, t) for rid, st in state.items()}
+        view: dict[str, Any] = {}
+        for rid, st in state.items():
+            if st.activity == "job" and st.job_finish is not None and (a1_profile or on_duty(st, st.job_finish)):
+                _, pos, free, _ = after_job_outcome(st, st.job_location, st.job_finish,   # type: ignore[arg-type]
+                                                    planned=targets[rid])
+                view[rid] = _PlanView(pos, free, st.duty_index)
+            else:
+                view[rid] = st
+        return targets, view
+
     def plan_and_commit(t: float) -> bool:
         """One planner call at t; returns True if a commit produced a zero-length job."""
-        p = build_problem(t, list(pending.values()), state, s, router, cfg)
+        if forecast:
+            targets, view = forecast_view(t)
+            p = replace(build_problem(t, list(pending.values()), view, s, router, cfg), move_target=targets)
+        else:
+            p = build_problem(t, list(pending.values()), state, s, router, cfg)
         counters["planner_calls"] += 1
         mapping = dict(planner(p))
         msgs = getattr(planner, "messages", None)
@@ -314,7 +363,9 @@ def simulate_day(s: Scenario, net: RoadNetwork, cfg: Config, planner: TeamPlanne
                 st = state[m]
                 st.duty_index = duty_interval(st.duty, t)
                 st.job_location = inc.location
-                activity, pos, free, _ = after_job_outcome(st, inc.location, finish)
+                st.job_finish = finish
+                activity, pos, free, _ = after_job_outcome(st, inc.location, finish,
+                                                           p.move_target.get(m) if forecast else None)
                 st.activity, st.position, st.free_at = "job", pos, free
                 _push(heap, finish, "service_end", m, inc.location)
                 new.append(Assignment(m, iid, routes[m].path, t))
@@ -331,6 +382,7 @@ def simulate_day(s: Scenario, net: RoadNetwork, cfg: Config, planner: TeamPlanne
 
     t = 0.0
     tick_k = 0
+    plan_ok = True                       # False only at a forecast service end that is no other decision time
     while True:
         if t <= day_end:
             new_incs = source.release_until(t)
@@ -341,7 +393,9 @@ def simulate_day(s: Scenario, net: RoadNetwork, cfg: Config, planner: TeamPlanne
                 released.append(inc)
                 pending[inc.id] = inc
         process_until(t)
-        if t < day_end:
+        if forecast and not plan_ok:     # (iv): after-job decision only, unless someone became idle at t
+            plan_ok = any(st.activity == "idle" and abs(st.free_at - t) <= EPS for st in state.values())
+        if t < day_end and plan_ok:
             guard = 0
             while pending and any(st.activity == "idle" and on_duty(st, t) for st in state.values()):
                 repeat = plan_and_commit(t)
@@ -363,6 +417,16 @@ def simulate_day(s: Scenario, net: RoadNetwork, cfg: Config, planner: TeamPlanne
                     cands.append(tick_k * cfg.tick)
             cands.append(day_end)
         cands += [b for b in boundaries if b > t][:1]
+        if forecast:                     # a job's planned free time is not an event; its service end is (iv)
+            cands += [st.free_at for st in state.values() if st.activity != "job" and st.free_at > t + EPS]
+            ends = [st.job_finish for st in state.values()
+                    if st.activity == "job" and st.job_finish is not None and st.job_finish > t + EPS]
+            if not cands and not ends:
+                break
+            t_reg = min(cands, default=math.inf)
+            t = min(t_reg, min(ends, default=math.inf))
+            plan_ok = t_reg <= t
+            continue
         cands += [st.free_at for st in state.values() if st.free_at > t + EPS]
         if not cands:
             break
@@ -395,7 +459,8 @@ def simulate_day(s: Scenario, net: RoadNetwork, cfg: Config, planner: TeamPlanne
         csp_all_optimal=bool(getattr(planner, "all_optimal", True)),
         overtime=overtime, released=tuple(released), moves=counters["moves"],
         drives_back=counters["drives_back"],
-        csp_limit_hits=int(getattr(planner, "limit_hits", 0)))
+        csp_limit_hits=int(getattr(planner, "limit_hits", 0)),
+        forecast_decisions=counters["fc_decisions"], forecast_away=counters["fc_away"])
 
 
 def simulate(s: Scenario, net: RoadNetwork, cfg: Config,

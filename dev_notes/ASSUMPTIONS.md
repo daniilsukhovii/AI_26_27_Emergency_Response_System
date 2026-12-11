@@ -488,7 +488,7 @@ Decision: 3; freeze with the a2-baseline tag until the first line of the trainin
 ***
 ## A-29 — Evaluation Protocol
 
-Date: 2026-12-07
+Date: 2026-12-07; amended 2026-12-11
 
 Who: Daniil Sukhovii
 
@@ -504,7 +504,9 @@ Metrics: A1 statistics + overtime + separate response for
 Analysis: 8 days is not enough for a comparison; at 30 days, the confidence intervals are narrower; the model
   was frozen during the evaluation.
 
-Decision: 1
+Decision: 1; changed by D-27 (runtime of the team CSP): days 0–9 simulated at scale 1.0 and
+  days 0–4 at scale 1.3; ablations 1–6 on days 0–4, ablation 7 on days 0–9; the forecast
+  cross-entropy still uses all 30 days of both scales.
 
 ***
 ## A-30 — Forbidden inputs and the generator access point

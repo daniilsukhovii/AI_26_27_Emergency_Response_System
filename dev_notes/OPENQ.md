@@ -41,6 +41,8 @@ Source: A1 `SPEC.md` §11 (now `docs/SPEC.md` §11). All questions resolved by t
 | OQ-46 | Cost for teams and overtime | Accepted: proposal (option 1) | — |
 | OQ-47 | A1 calls of `simulate` under the A2 signature | Accepted: option 3 | — |
 | OQ-48 | Overtime of a shift whose last job ends inside the next shift | Accepted: option 2| — |
+| OQ-49 | Edge cases found by the A2 validator (03b) and T-BASEFREEZE | Accepted: proposals (a)–(d) | — |
+| OQ-50 | W402 at service ends in forecast mode | Accepted: option 2 | — |
 
 ***
 ## OQ-01 — HMM first step
@@ -773,6 +775,60 @@ Answer: Accepted: option 2.
   closes each of them the same way: t_back(r, k) = s_{k+1} for every shift k it crosses;
   (b) a drive back or after-job move that is still running at s_{j+1} is capped the same way:
   t_back(r, j) = min(end of the move, s_{j+1}). Neither case occurs with the city roster.
+
+***
+## OQ-49 — Edge cases found by the A2 validator (03b) and T-BASEFREEZE
+
+Date: 2026-12-10; answer recorded 2026-12-10
+
+Who: Claude Code (claude-opus-5-5), A2 validator session (`03b_validator_a2_answer.md`, conflicts 2
+  and 3, W402); Claude (claude.ai chat, Claude Opus 5.5), T-BASEFREEZE (D-27); answer: Daniil Sukhovii
+
+Context: (a) SPEC_A2 §3.2 places a responder at its start_location at a shift start (A-23 a), but
+  OQ-40 (a) lets a job of an earlier shift run on, after which the after-job rule of the mode
+  applies; the validator followed §3.2 literally for the next departure. (b) SPEC_A2 does not
+  redefine W402; the A1 formula would warn on almost every departure delayed to the next tick, so
+  the validator warns only when a team leaves later than the first decision time after it could
+  first leave together on duty (strict rule included). (c) §3.5 gives t_back = "end of its last
+  job" if there is no route back; after a forecast move (M2) the responder is at the move's end.
+  (d) T-BASEFREEZE (§10.13) re-runs B-onsite and B-return on evaluation days 0 and 1: four day
+  runs of about 30–50 min each (D-27), and `results/a2_baseline/` exists only after step 2 of §9.6.
+  Cases (a) and (c) cannot occur with the city roster (gaps of 7 200 s).
+
+Question: (a) Where does a responder start its next departure after a job that ran into its next
+  shift? (b) Which W402 rule holds in the A2 profile? (c) Which t_back holds after a forecast move
+  when there is no route back? (d) How does T-BASEFREEZE run?
+
+Answer: Accepted: the proposals.
+  (a) OQ-40 (a) holds: the responder is where the job (and the after-job rule of the mode) left
+      it; A-23 a places a responder at start_location only at the start of a shift in which it is
+      idle.
+  (b) The validator's rule is accepted as the A2 W402 (informational).
+  (c) t_back = the end of the move, capped at s_{j+1} (as OQ-48 addition (b)).
+  (d) T-BASEFREEZE is opt-in (environment variable ERP_BASEFREEZE=1) and is skipped with a reason
+      while `results/a2_baseline/` is missing; the student runs it once after M2.
+
+***
+## OQ-50 — W402 at service ends in forecast mode
+
+Date: 2026-12-10; answer recorded 2026-12-11
+
+Who: Claude Code (claude-opus-5-5), M2 build (`dev_notes/prompts/A2/04_m2_build_answer.md`);
+  answer: Daniil Sukhovii
+
+Context: SPEC_A2 §4 (iv) makes a service end in forecast mode a decision time only for the
+  after-job move; an incident released there waits for the next tick. The A2 W402 rule (OQ-49 b)
+  counts service ends as decision times, so it warns when a team could have left at a service end.
+  In the forecast smoke run of M2 (check 6b) this gave one W402 (I207: could depart 24 040.72 s,
+  departed 24 045 s).
+  Options:
+  1. Plan at every service end in forecast mode (changes §4 and the planner after the tag
+     a2-baseline).
+  2. Keep §4 (iv); a W402 at a service end in forecast mode is expected and informational.
+
+Question: Does the planner plan at service ends in forecast mode?
+
+Answer: Accepted: option 2. The planner is unchanged; such W402 warnings are expected.
 
 ***
 ## OQ-999 — <Short name>
