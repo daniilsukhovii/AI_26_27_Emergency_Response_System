@@ -19,6 +19,7 @@
 | D-25 | Runtime of the CSP planner on 12-hour A2 days | accepted: Options (1), (2), and (3) have been selected. | — |
 | D-26 | The --jobs test compared two different --out paths | accepted: option 3 | — |
 | D-27 | Evaluation scope and CSP node limit for the A2 runs | accepted | — |
+| D-28 | Migration leftovers AQ-21 … AQ-24 closed | accepted: option 1 for each | — |
 
 ***
 ## D-01 — Under-specified "return to base" mode (decision #2)
@@ -565,7 +566,7 @@ Phase: A2-3 M1 build, before the baseline evaluation (§9.6 step 2)
 
 Date: 2026-12-09
 
-Who: drafted by Claude Code (claude-opus-5-5), M1 build (`dev_notes/prompts/A2/03_m1_build.md`); decision: —
+Who: drafted by Claude Code (claude-opus-5-5), M1 build (`dev_notes/prompts/A2/03_m1_build.md`); decision: Daniil Sukhovii
 
 How found: `src/experiments/timing.py` (portion 8), report in `outputs/a2_timing.md`
   (git-ignored). Evaluation days 0 and 1 (seed 73), scales 1.0 and 1.3, `--after-job on-site`,
@@ -682,6 +683,29 @@ Change:
   6. SPEC_A2 header, §2.5, §9.1, §9.2, §9.4, §9.5, §9.6 and §11 updated.
 
 Decision: accepted
+***
+## D-28 — Migration leftovers AQ-21 … AQ-24 closed
+
+Phase: A2-4, before submission
+
+Date: 2026-12-11
+
+Who: drafted by Claude (claude.ai chat, Claude Opus 5.5); decision: Daniil Sukhovii
+
+Context: `ACTIVEQUEUE.md` held four items from the A2-0 migration (D-21), each with option 1 in
+  place since 2026-12-06: AQ-21 old-style ID references in code, tests, `docs/SPEC.md` and the
+  prompts; AQ-22 A1 paths in texts that may not change; AQ-23 template fields filled with
+  "— (not recorded in A1)"; AQ-24 "T-" used both for trap cases and for SPEC test IDs.
+
+Analysis: None of them affects code, tests or results. The ID mapping and the A1 paths are
+  explained in the note at the top of `docs/SPEC.md` and in `README.md`. Changing them would touch
+  frozen A1 texts, test assertions or verbatim prompt records shortly before the deadline.
+
+Change: AQ-21 … AQ-24 are closed with option 1 (kept as they are) and removed from
+  `ACTIVEQUEUE.md`; their full text stays in the git history.
+
+Decision: accepted: option 1 for AQ-21, AQ-22, AQ-23 and AQ-24
+
 ***
 ## D-999 — <Short name>
 

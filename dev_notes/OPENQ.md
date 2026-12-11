@@ -42,6 +42,7 @@ Source: A1 `SPEC.md` §11 (now `docs/SPEC.md` §11). All questions resolved by t
 | OQ-47 | A1 calls of `simulate` under the A2 signature | Accepted: option 3 | — |
 | OQ-48 | Overtime of a shift whose last job ends inside the next shift | Accepted: option 2| — |
 | OQ-49 | Edge cases found by the A2 validator (03b) and T-BASEFREEZE | Accepted: proposals (a)–(d) | — |
+| OQ-50 | W402 at service ends in forecast mode | Accepted: option 2 | — |
 
 ***
 ## OQ-01 — HMM first step
@@ -806,6 +807,28 @@ Answer: Accepted: the proposals.
   (c) t_back = the end of the move, capped at s_{j+1} (as OQ-48 addition (b)).
   (d) T-BASEFREEZE is opt-in (environment variable ERP_BASEFREEZE=1) and is skipped with a reason
       while `results/a2_baseline/` is missing; the student runs it once after M2.
+
+***
+## OQ-50 — W402 at service ends in forecast mode
+
+Date: 2026-12-10; answer recorded 2026-12-11
+
+Who: Claude Code (claude-opus-5-5), M2 build (`dev_notes/prompts/A2/04_m2_build_answer.md`);
+  answer: Daniil Sukhovii
+
+Context: SPEC_A2 §4 (iv) makes a service end in forecast mode a decision time only for the
+  after-job move; an incident released there waits for the next tick. The A2 W402 rule (OQ-49 b)
+  counts service ends as decision times, so it warns when a team could have left at a service end.
+  In the forecast smoke run of M2 (check 6b) this gave one W402 (I207: could depart 24 040.72 s,
+  departed 24 045 s).
+  Options:
+  1. Plan at every service end in forecast mode (changes §4 and the planner after the tag
+     a2-baseline).
+  2. Keep §4 (iv); a W402 at a service end in forecast mode is expected and informational.
+
+Question: Does the planner plan at service ends in forecast mode?
+
+Answer: Accepted: option 2. The planner is unchanged; such W402 warnings are expected.
 
 ***
 ## OQ-999 — <Short name>
