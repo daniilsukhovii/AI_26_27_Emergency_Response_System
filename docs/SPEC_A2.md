@@ -1060,7 +1060,7 @@ the router or the source (§1.4); shortest paths come from its own `dijkstra_all
 
 | Code | Check | Source |
 |---|---|---|
-| W402 | A2 profile (OQ-49 b): a team departs later than the first decision time after the moment at which all its members could first leave together on duty (strict rule included), + EPS; informational | OQ-49 |
+| W402 | A2 profile (OQ-49 b): a team departs later than the first decision time after the moment at which all its members could first leave together on duty (strict rule included), + EPS; informational. In forecast mode a W402 at a service end is expected: §4 (iv) plans only at ticks (OQ-50) | OQ-49, OQ-50 |
 | W403 | a departure is not at a decision time of A-24: `time` ∉ {kΔ} ∪ {shift boundaries} ∪ {free times of any responder in the reconstructed timeline} (∪ incident timestamps with `--event-timing incident`), with EPS | A-24, T-24 |
 | W404 | overtime: a shift has `overtime(r, j) > 0`; the message gives seconds and responder (informational; summed in the statistics) | A-36 |
 | W501 | (changed wording) no team of ≤ 2 in the roster covers `req(i)` | T-01, A-21 |
@@ -1512,6 +1512,7 @@ unchanged (§1.3).
 | OQ-46 | Does the cost contain anything beyond A1's 4 components (overtime, team size)? | no: arrival := service start; overtime reported only; single responders win exact ties | accepted | §5.3 |
 | OQ-47 | How do the five A1 test calls of `simulate` with the A1 signature keep working under §4, L-AST3 and §1.4? | option 3: A2 loop `simulate_day`; A1 wrapper `simulate`; `CsvReplaySource` in `replay.py` | accepted: option 3 | §1.1, §1.3, §1.4, §2.4, §4, §10, §10.12 |
 | OQ-49 | Edge cases from the A2 validator; T-BASEFREEZE runtime | (a) OQ-40 a holds; (b) validator's W402; (c) end of the move, capped; (d) opt-in | accepted | §3.2, §3.5, §7.3, §10.13 |
+| OQ-50 | Does the planner plan at service ends in forecast mode (W402)? | no: keep §4 (iv); such W402 are expected | accepted: option 2 | §4, §7.3 |
 
 ---
 
