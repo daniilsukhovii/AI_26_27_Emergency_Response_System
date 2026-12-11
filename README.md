@@ -51,10 +51,9 @@ python src/experiments/sensitivity.py
 The profile follows from the input folder: without `shifts.csv` (the A1 scenarios) every A1 rule
 and output stays as above; with `shifts.csv` (a generated day) the A2 rules apply (teams of up to
 two responders, shifts, ticks of 15 s, end of day at 43 200 s, overtime). Every run also writes
-`metrics.json`. The default planner is the team CSP (`src/erp/csp_team.py`); until its STUDENT
-kernels exist it raises `NotImplementedError`, so use `--a1-kernels` or `--planner greedy`. The A2
-validator (`validate_plan_a2`) is written in a separate session; until then runs in the A2 profile
-write `plan.json` and stop with `NotImplementedError`.
+`metrics.json`. The default planner is the team CSP (`src/erp/csp_team.py`); `--a1-kernels` selects
+the A1 kernels and `--planner greedy` the greedy baseline. Plans in the A2 profile are checked by
+the A2 validator (`validate_plan_a2`).
 
 ```bash
 # 1. generate the days (git-ignored, SPEC_A2 §9.6 step 1)
@@ -66,18 +65,12 @@ python data/a2_package/incident_generator.py --seed 73 --evaluation 30 --demand-
 python src/run.py --generator --seed 73 --split evaluation --day 0 [--demand-scale 1.0]
 python src/run.py --scenario data/generated/s73_eval_x1.0/Scenario1
 
-# 2. baseline evaluation (per_day.csv + summary.md)
-python src/experiments/evaluate.py --seed 73 --split evaluation --days 30 --demand-scale 1.0 \
-    --after-job on-site return --out outputs/a2_eval/baseline_x1.0
-python src/experiments/evaluate.py --seed 73 --split evaluation --days 30 --demand-scale 1.3 \
-    --after-job on-site return --out outputs/a2_eval/baseline_x1.3
-# CSV replay of the same days (A-24 option 2 ablation only here, OQ-39)
-python src/experiments/evaluate.py --source csv --days-dir data/generated/s73_eval_x1.0 \
-    --after-job on-site --event-timing incident --out outputs/a2_eval/abl_timing
-# --jobs N runs the days in N separate processes (D-25 (1)); per_day.csv and summary.md do not
-# depend on N. Each process needs a few hundred MB of RAM, so choose N by memory, not only by cores.
-python src/experiments/evaluate.py --seed 73 --split evaluation --days 30 --demand-scale 1.0 \
-    --after-job on-site return --jobs 6 --out outputs/a2_eval/baseline_x1.0
+# 2. baseline evaluation (per_day.csv + summary.md); the runs stored in results/a2_baseline/
+python src/experiments/evaluate.py --seed 73 --split evaluation --days 10 --demand-scale 1.0 --after-job on-site return --csp-node-limit 50 --out outputs/a2_eval/baseline_x1.0
+python src/experiments/evaluate.py --seed 73 --split evaluation --days 5 --demand-scale 1.3 --after-job on-site return --csp-node-limit 50 --out outputs/a2_eval/baseline_x1.3
+# --jobs N (add to any evaluate.py command) runs the days in N separate processes (D-25 (1));
+# per_day.csv and summary.md do not depend on N. Each process needs a few hundred MB of RAM,
+# so choose N by memory, not only by cores.
 
 # A1 regression: both kernel modes must equal results/ byte for byte
 for s in 1 2 3; do python src/run.py --scenario data/Scenarios/Scenario$s; done
@@ -103,18 +96,26 @@ python src/experiments/timing.py
 M2 adds the learned zone forecast and `--after-job forecast`: a responder that finishes a job on
 duty drives to the station of its own type with the smallest expected travel time to the
 forecast demand (A-31). The five MLP kernels in `src/erp/mlp.py` (`softmax`, `cross_entropy`,
-`forward`, `backward`, `sgd_step`) are student kernels; until they exist, training and the `mlp`
-forecaster raise `NotImplementedError` (the `hourly` and `persistence` forecasters work without
-them). Every A2 evaluation run uses `--csp-node-limit 50` (D-27).
+`forward`, `backward`, `sgd_step`) are student kernels used by training and the `mlp` forecaster
+(the `hourly` and `persistence` forecasters do not use them). Every A2 evaluation run uses
+`--csp-node-limit 50` (D-27), except ablation 7 (greedy planner).
 
 ```bash
 # 3. training and selection (writes data/models/forecast/: 6 model files + training_log.json + provenance.json)
 python src/experiments/train_forecast.py --days data/generated/s42 --out data/models/forecast --init-seed 0 \
     --generator-command "python data/a2_package/incident_generator.py --seed 42 --training 96 --validation 24 --output data/generated/s42"
-# 4. frozen evaluation: forecast mode only, paired with the stored baseline rows (D-27)
-python src/experiments/evaluate.py --seed 73 --split evaluation --days 10 --demand-scale 1.0 \
-    --after-job forecast --model data/models/forecast --csp-node-limit 50 \
-    --baseline outputs/a2_eval/baseline_x1.0 --out outputs/a2_eval/x1.0
+# 4. frozen evaluation: forecast mode only, paired with the stored baseline rows (D-27);
+#    the runs stored in results/a2_eval/
+python src/experiments/evaluate.py --seed 73 --split evaluation --days 10 --demand-scale 1.0 --after-job forecast --model data/models/forecast --csp-node-limit 50 --baseline results/a2_baseline/baseline_x1.0 --out outputs/a2_eval/x1.0
+python src/experiments/evaluate.py --seed 73 --split evaluation --days 5 --demand-scale 1.3 --after-job forecast --model data/models/forecast --csp-node-limit 50 --baseline results/a2_baseline/baseline_x1.3 --out outputs/a2_eval/x1.3
+# ablations (abl1 is a CSV replay of the generated days, A-24 option 2, OQ-39)
+python src/experiments/evaluate.py --source csv --days-dir data/generated/s73_eval_x1.0 --days 5 --after-job forecast --model data/models/forecast --event-timing incident --csp-node-limit 50 --out outputs/a2_eval/abl1_timing
+python src/experiments/evaluate.py --seed 73 --split evaluation --days 5 --demand-scale 1.0 --after-job forecast --model data/models/forecast --csp-node-limit 50 --duty-rule strict --out outputs/a2_eval/abl2_strict
+python src/experiments/evaluate.py --seed 73 --split evaluation --days 5 --demand-scale 1.0 --after-job forecast --model data/models/forecast --csp-node-limit 50 --a1-kernels --out outputs/a2_eval/abl3_a1k
+python src/experiments/evaluate.py --seed 73 --split evaluation --days 5 --demand-scale 1.0 --after-job forecast --model data/models/forecast --csp-node-limit 50 --forecast-skill-weight none --out outputs/a2_eval/abl4_noskill
+python src/experiments/evaluate.py --seed 73 --split evaluation --days 5 --demand-scale 1.0 --after-job forecast --model data/models/forecast --csp-node-limit 50 --forecaster hourly --out outputs/a2_eval/abl5_hourly
+python src/experiments/evaluate.py --seed 73 --split evaluation --days 5 --demand-scale 1.0 --after-job forecast --model data/models/forecast --csp-node-limit 50 --forecaster persistence --out outputs/a2_eval/abl6_persist
+python src/experiments/evaluate.py --seed 73 --split evaluation --days 10 --demand-scale 1.0 --after-job on-site return forecast --model data/models/forecast --planner greedy --out outputs/a2_eval/abl7_greedy
 python src/experiments/forecast_eval.py --days data/generated/s73_eval_x1.0 --model data/models/forecast \
     --out outputs/a2_eval/forecast_ce_x1.0.md
 # one day in forecast mode (the hourly forecaster needs no trained weights, only the model folder)
